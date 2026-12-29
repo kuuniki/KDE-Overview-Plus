@@ -154,6 +154,13 @@ FocusScope {
         topInset = primary ? inset : 0;
     }
 
+    function grabWallpaper(done) {
+        const card = cards.itemAt(Math.min(currentIndex, cards.count - 1));
+        if (card && wallpaperWindow) {
+            card.wallpaper.grabToImage(done, Qt.size(Math.round(card.width / 4), Math.round(card.height / 4)));
+        }
+    }
+
     function takeFocus() {
         entry.forceActiveFocus();
     }
@@ -372,7 +379,10 @@ FocusScope {
             const p = point.position;
             if (first.x < 0) {
                 first = p;
-            } else if (Math.abs(p.x - first.x) + Math.abs(p.y - first.y) > 3 && p.y > root.entryRect.y + root.entryRect.height
+                return;
+            }
+            root.ov.wake();
+            if (Math.abs(p.x - first.x) + Math.abs(p.y - first.y) > 3 && p.y > root.entryRect.y + root.entryRect.height
                     && p.y < root.dashRect.y) {
                 root.ov.pictured = false;
             }
@@ -420,7 +430,6 @@ FocusScope {
         anchors.fill: parent
         // Search results replace the workspaces at once: a typed letter shows its results in the next frame.
         visible: !(root.ov.searching && root.primary)
-        opacity: root.ov.pictured ? 0 : 1
 
         Repeater {
             id: cards
@@ -499,7 +508,7 @@ FocusScope {
             required property var window
             readonly property bool stays: root.topInset > 0 && window.y - root.screen.geometry.y < root.topInset
                 && window.width > window.height
-            client: root.live ? window : null
+            client: root.live || stays && root.ov.isPatched(window) ? window : null
             x: window.x - root.screen.geometry.x
             y: window.y - root.screen.geometry.y
             width: window.width
@@ -512,8 +521,9 @@ FocusScope {
     SearchEntry {
         id: entry
         ov: root.ov
-        visible: root.primary && !root.ov.posing
-        opacity: root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
+        visible: root.primary
+        opacity: root.ov.asleep ? 0 : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
+        still: root.ov.posing
         x: Math.round((root.width - width) / 2)
         y: root.topInset + 12
         onKey: event => root.handleKey(event)
@@ -523,12 +533,12 @@ FocusScope {
         id: dash
         ov: root.ov
         view: root
-        visible: root.primary && !root.ov.posing
+        visible: root.primary
         maxWidth: root.width - 12
         maxHeight: Math.round(root.space * 0.16)
         x: Math.round((root.width - width) / 2)
         y: root.height - height + (root.ov.instant ? 0 : root.ov.mix(height, 0, 0))
-        opacity: root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
+        opacity: root.ov.asleep ? 0 : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
     }
 
     AppMenu {

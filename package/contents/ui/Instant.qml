@@ -26,18 +26,30 @@ Item {
     property bool shown: false
     // Only the dock and the search field are wanted, because the overview opens on something else than the windows
     property bool bare: false
-    readonly property real away: shown ? 0 : -30000
+    // KWin draws with the processor. Then the finished picture would take as long as the overview itself, and only
+    // delay it, so the dock and the search field go first there.
+    readonly property bool software: /OpenGL renderer string:.*(llvmpipe|softpipe|swrast)/.test(KWin.Workspace.supportInformation())
+    // The finished picture is shown, not only the dock and the search field
+    readonly property bool pictured: fresh && !bare
     // KWin has finished starting
     property bool ready: false
     // The picture shows the windows where they are now
     property bool fresh: false
     // A window has drawn something new since the picture was made
     property bool stale: false
+    // Which ones, by id. These are shown live on top of the picture.
+    property var marked: ({})
+    // The wallpaper is one of them. Then there is no use for the picture.
+    property bool backgroundMarked: false
+    signal renewed()
     // Listening for windows that draw something new
     property bool watching: false
     // The finished pictures, by screen name
     property var grabs: ({})
+    // Small pictures of the wallpapers, by screen name
+    property var backgrounds: ({})
     property var pending: ({})
+    property var pendingBackgrounds: ({})
     // The picture is being drawn
     property bool busy: false
     property bool again: false
@@ -63,7 +75,7 @@ Item {
             return false;
         }
         shown = true;
-        bare = ov.wanted !== 1;
+        bare = software || ov.wanted !== 1;
         return true;
     }
 
@@ -75,15 +87,30 @@ Item {
         // A window that draws something every few seconds must not have the picture made anew each time.
         rest.interval = Math.max(2000, 30000 - (Date.now() - began));
         rest.restart();
-        if (ov.visible && !ov.starting) {
-            ov.pictured = false;
+    }
+
+    function mark(window) {
+        const now = Object.assign({}, marked);
+        now[String(window.internalId)] = true;
+        marked = now;
+        if (window.desktopWindow) {
+            backgroundMarked = true;
+            if (ov.visible && !ov.starting) {
+                ov.pictured = false;
+            }
         }
     }
 
     // Copies what the picture windows show into memory, where the overview can use it from its own window.
     function grab() {
         pending = {};
+        pendingBackgrounds = {};
         for (const name in pictures) {
+            ov.views[name]?.grabWallpaper(result => {
+                if (root.busy) {
+                    root.pendingBackgrounds[name] = result;
+                }
+            });
             const picture = pictures[name];
             const size = Qt.size(Math.round(picture.width * picture.Screen.devicePixelRatio),
                                  Math.round(picture.height * picture.Screen.devicePixelRatio));
@@ -102,7 +129,9 @@ Item {
             }
         }
         grabs = pending;
+        backgrounds = pendingBackgrounds;
         pending = {};
+        pendingBackgrounds = {};
         return true;
     }
 
@@ -126,6 +155,9 @@ Item {
         busy = true;
         again = false;
         stale = false;
+        marked = {};
+        backgroundMarked = false;
+        renewed();
         watching = true;
         rest.stop();
         quiet.stop();
@@ -269,6 +301,43 @@ Item {
         }
     }
 
+    // The dock and the search field of the main screen, for when there is no picture. They are windows of their own,
+    // no larger than they have to be, because KWin draws everything again that such a window covers.
+    component Part: Window {
+        required property rect place
+        readonly property var screenAt: root.view ? root.view.screen.geometry : Qt.rect(0, 0, 1, 1)
+        flags: root.flags
+        onClosing: close => close.accepted = false
+        color: "transparent"
+        visible: root.ready && root.ov.instant && root.view !== null
+        x: (root.shown && !root.pictured ? 0 : -30000) + screenAt.x + place.x
+        y: screenAt.y + place.y
+        width: Math.max(1, place.width)
+        height: Math.max(1, place.height)
+    }
+    Instantiator {
+        model: root.view ? 1 : 0
+        delegate: Part {
+            place: root.view ? root.view.dashRect : Qt.rect(0, 0, 1, 1)
+            Dash {
+                ov: root.ov
+                view: root.view
+                maxWidth: root.view?.dashMaxWidth ?? 1000
+                maxHeight: root.view?.dashMaxHeight ?? 200
+            }
+        }
+    }
+    Instantiator {
+        model: root.view ? 1 : 0
+        delegate: Part {
+            place: root.view ? root.view.entryRect : Qt.rect(0, 0, 1, 1)
+            SearchEntry {
+                ov: root.ov
+                still: true
+            }
+        }
+    }
+
     Instantiator {
         model: Object.keys(root.ov.views)
         delegate: Window {
@@ -285,7 +354,7 @@ Item {
             onClosing: close => close.accepted = false
             color: "transparent"
             visible: root.ready && root.ov.instant && view !== null
-            x: (view ? view.screen.geometry.x : 0) + root.away
+            x: (view ? view.screen.geometry.x : 0) + (root.shown && root.pictured ? 0 : -30000)
             y: view ? view.screen.geometry.y : 0
             width: view ? view.width : 1
             height: view ? view.height : 1
@@ -293,34 +362,13 @@ Item {
             Image {
                 anchors.fill: parent
                 cache: false
-                visible: root.fresh && !root.busy && !root.bare
+                visible: root.fresh && !root.busy
                 source: root.ov.pictureOf(picture.modelData)
             }
             Item {
                 id: holder
                 width: picture.width
                 height: picture.height
-            }
-            // The dock and the search field, on the main screen. They are not part of the picture.
-            Loader {
-                active: picture.view !== null && picture.view === root.view
-                visible: !root.busy
-                sourceComponent: Item {
-                    Dash {
-                        x: root.view.dashRect.x
-                        y: root.view.dashRect.y
-                        ov: root.ov
-                        view: root.view
-                        maxWidth: root.view.dashMaxWidth
-                        maxHeight: root.view.dashMaxHeight
-                    }
-                    SearchEntry {
-                        x: root.view.entryRect.x
-                        y: root.view.entryRect.y
-                        ov: root.ov
-                        still: true
-                    }
-                }
             }
         }
         onObjectAdded: (index, object) => {
@@ -357,10 +405,27 @@ Item {
                     root.changed();
                 }
             }
+            // What the picture shows: apps, the wallpaper and a panel at the top. A window that has been marked is
+            // not listened to any more, except to find out when it has become quiet.
+            readonly property bool pictured: subject !== null || window.desktopWindow
+                || window.dock && window.output && window.y - window.output.geometry.y < 20
+            property bool marked: false
             readonly property Connections draws: Connections {
-                target: root.watching ? watch.subject : null
+                target: watch.pictured && (root.watching || !watch.marked) ? watch.window : null
                 function onDamaged() {
-                    root.touched();
+                    if (!watch.marked) {
+                        watch.marked = true;
+                        root.mark(watch.window);
+                    }
+                    if (root.watching) {
+                        root.touched();
+                    }
+                }
+            }
+            readonly property Connections renewals: Connections {
+                target: root
+                function onRenewed() {
+                    watch.marked = false;
                 }
             }
         }
@@ -395,8 +460,21 @@ Item {
     }
 
     Connections {
-        target: root.ov.settings
+        target: root.ov.apps
         function onPinnedChanged() {
+            root.changed();
+        }
+        function onUnpinnedRunningChanged() {
+            root.changed();
+        }
+    }
+
+    Connections {
+        target: root.ov
+        function onConfigurationChanged() {
+            root.changed();
+        }
+        function onPrimaryViewChanged() {
             root.changed();
         }
     }

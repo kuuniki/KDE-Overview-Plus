@@ -49,8 +49,11 @@ Item {
     width: Layout.lerp(window.width * s, slotWidth * k, spread)
     height: Layout.lerp(window.height * s, slotHeight * k, spread)
     z: window.stackingOrder
-    visible: shown && opacity > 0
-    opacity: dragged ? 0 : window.minimized ? view.spread : 1
+    // Part of the kept picture. It is there for the pointer, but not drawn.
+    readonly property bool patched: ov.isPatched(window)
+    readonly property bool covered: ov.pictured && !patched
+    visible: shown && (covered || opacity > 0)
+    opacity: dragged || covered ? 0 : window.minimized ? view.spread : 1
 
     readonly property bool ready: view.spread === 1 && card.current && !ov.dragWindow
     readonly property bool active: ready && (hover.hovered || closeHover.hovered || view.selectedWindow === window)
@@ -75,9 +78,26 @@ Item {
             NumberAnimation { duration: root.ov.shortDuration; easing.type: Easing.OutQuad }
         }
 
-        KWin.WindowThumbnail {
+        // On top of the picture, only what lies inside the window's edges is drawn, on a small picture of the wallpaper:
+        // its shadow is in the picture already, and an old state of it must not shine through a see-through window.
+        Item {
+            readonly property bool wanted: root.patched && !(root.ov.searching && root.view.primary)
             anchors.fill: parent
-            client: root.view.live ? root.window : null
+            clip: root.patched
+
+            Image {
+                x: -root.x
+                y: -root.y
+                width: root.card.width
+                height: root.card.height
+                cache: false
+                visible: root.patched
+                source: root.patched ? root.ov.backgroundOf(root.view.screen.name) : ""
+            }
+            KWin.WindowThumbnail {
+                anchors.fill: parent
+                client: root.view.live || parent.wanted ? root.window : null
+            }
         }
 
         Rectangle {

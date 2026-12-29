@@ -66,16 +66,21 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "black"
-        visible: root.view.wallpaperWindow === null
+        visible: root.view.wallpaperWindow === null && !root.ov.pictured
     }
 
+    readonly property alias wallpaper: wallpaper
+
     KWin.WindowThumbnail {
+        id: wallpaper
         anchors.fill: parent
+        opacity: root.ov.pictured ? 0 : 1
         client: root.view.live ? root.view.wallpaperWindow : null
     }
 
     CardFrame {
         anchors.fill: parent
+        opacity: root.ov.pictured ? 0 : 1
         amount: root.view.spread
     }
 

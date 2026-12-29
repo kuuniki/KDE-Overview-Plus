@@ -27,8 +27,12 @@ KWin.SceneEffect {
     property bool jump: false
     // The overview shows the picture that was kept ready instead of the live windows.
     property bool pictured: false
-    // The first frame of an opening that shows the kept picture: the search page is drawn once behind the picture,
-    // so that the graphics driver has set up everything the page needs before the first letter is typed.
+    // The kept picture is all that is drawn. The dock and the search field are part of it, so the first frame has
+    // little to do. They are drawn for real a moment later, or as soon as the pointer moves or something is typed.
+    property bool awake: false
+    readonly property bool asleep: pictured && !awake && !searching
+    // At that moment the search page is drawn once behind the picture as well, so that the graphics driver has set
+    // up everything the page needs before the first letter is typed.
     property bool priming: false
     // The picture is being made: the overview is laid out in a window that is not on any screen.
     property bool posing: false
@@ -213,8 +217,8 @@ KWin.SceneEffect {
     }
 
     function start() {
-        pictured = wanted === 1 && quick.fresh;
-        priming = pictured;
+        pictured = wanted === 1 && quick.fresh && !quick.backgroundMarked;
+        awake = false;
         jump = pictured;
         prepare(wanted);
         if (!appear()) {
@@ -226,6 +230,24 @@ KWin.SceneEffect {
         jump = false;
     }
 
+    function backgroundOf(name) {
+        const grab = quick.backgrounds[name];
+        return grab ? grab.url : "";
+    }
+
+    function wake() {
+        wakeTimer.stop();
+        if (!awake) {
+            awake = true;
+            priming = pictured && !searching;
+        }
+    }
+
+    // The window has changed since the picture was made, so it is shown live although the rest is a picture.
+    function isPatched(window) {
+        return pictured && quick.marked[String(window.internalId)] === true;
+    }
+
     // Puts the overview in one of its states without showing it, for the picture that is kept ready.
     function pictureOf(name) {
         const grab = quick.grabs[name];
@@ -235,7 +257,7 @@ KWin.SceneEffect {
     // After a search the kept picture is shown again if it is still right, which is much cheaper than having
     // KWin draw every window anew.
     onSearchingChanged: {
-        if (!searching && !quick.fresh) {
+        if (!searching && (!quick.fresh || quick.backgroundMarked)) {
             pictured = false;
         }
     }
@@ -413,6 +435,8 @@ KWin.SceneEffect {
     }
     onDeactivated: {
         running = false;
+        wakeTimer.stop();
+        priming = false;
         // Take the items back before KWin throws the view away.
         for (const name in views) {
             views[name].parent = shelf;
@@ -459,6 +483,15 @@ KWin.SceneEffect {
         onTriggered: ov.start()
     }
     Timer {
+        id: wakeTimer
+        interval: 250
+        onTriggered: {
+            if (ov.running) {
+                ov.wake();
+            }
+        }
+    }
+    Timer {
         id: retry
         readonly property int most: 8
         property int left: most
@@ -468,14 +501,15 @@ KWin.SceneEffect {
 
     // Times the first picture of every opening.
     Connections {
-        target: ov.timing && ov.primaryView ? ov.primaryView.Window.window : null
+        target: (ov.timing || ov.priming) && ov.primaryView ? ov.primaryView.Window.window : null
         function onAfterRendering() {
-            ov.timing = false;
             ov.priming = false;
-            ov.firstPicture = Date.now() - ov.startedAt;
-            if (quick.stale) {
-                ov.pictured = false;
+            if (!ov.timing) {
+                return;
             }
+            ov.timing = false;
+            wakeTimer.start();
+            ov.firstPicture = Date.now() - ov.startedAt;
             if (ov.firstPicture > ov.configuration.AnimationMs) {
                 ov.plain = true;
             } else if (ov.firstPicture < ov.configuration.AnimationMs / 2) {
