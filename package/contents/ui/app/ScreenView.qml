@@ -25,6 +25,7 @@ FocusScope {
 
     // A KDE panel at the top stays visible, like GNOME's top bar.
     property real topInset: 0
+    property bool panel: false
     readonly property real space: height - topInset
     readonly property int spacing: Math.round(space * 0.02)
     readonly property real searchHeight: 55
@@ -134,11 +135,18 @@ FocusScope {
         selectedApp = -1;
         ov.desktops.update();
         updateInset();
+        panel = hasPanel();
         updateWallpaper();
         appGrid.page = 0;
         for (let i = 0; i < cards.count; i++) {
             cards.itemAt(i).relayout();
         }
+    }
+
+    // A panel of KDE that can be seen now, but not while the overview is open
+    function hasPanel() {
+        return KWin.Workspace.stackingOrder.some(w => w.dock && !w.hidden && w.output === screen
+            && w.y - screen.geometry.y >= topInset);
     }
 
     function updateInset() {
@@ -562,7 +570,8 @@ FocusScope {
         visible: opacity > 0
     }
 
-    // Panels fade away, except one at the top.
+    // KDE's own panels, except one at the top, are gone with the first frame and back as soon as closing starts. So they
+    // are never next to the dock, which does the opposite.
     Repeater {
         model: KWin.WindowFilterModel {
             windowModel: root.ov.windowModel
@@ -579,8 +588,7 @@ FocusScope {
             y: window.y - root.screen.geometry.y
             width: window.width
             height: window.height
-            opacity: stays ? 1 : root.ov.mix(1, 0, 0)
-            visible: !window.hidden && opacity > 0
+            visible: !window.hidden && (stays || root.ov.to === 0)
         }
     }
 
@@ -588,7 +596,7 @@ FocusScope {
         id: entry
         ov: root.ov
         visible: root.primary
-        opacity: root.ov.asleep ? 0 : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
+        opacity: root.ov.asleep ? 0 : root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1)
         still: root.ov.posing
         x: Math.round((root.width - width) / 2)
         y: root.topInset + 12
@@ -604,7 +612,8 @@ FocusScope {
         maxHeight: Math.round(root.space * 0.16)
         x: Math.round((root.width - width) / 2)
         y: root.height - height + (root.ov.instant ? 0 : root.ov.mix(height, 0, 0))
-        opacity: root.ov.asleep ? 0 : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
+        opacity: root.ov.asleep || root.panel && root.ov.to === 0 ? 0
+            : root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1)
     }
 
     AppMenu {

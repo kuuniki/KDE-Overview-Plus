@@ -3,18 +3,18 @@ import QtQuick
 import org.kde.kwin as KWin
 import org.kde.kirigami as Kirigami
 
-// What is kept ready for the moment Meta is released.
+// What is kept ready for the moment Meta is released, on a computer without a graphics card.
 //
 // The dock and the search field wait in small windows of their own, far outside the screens. On Meta they are only moved
 // into place, which needs no drawing, so they are on screen with the next frame.
 //
-// Without a graphics card, a finished picture of each screen's overview is kept as well. The overview opens as that
-// picture, in one single frame, with the windows on top that have changed since it was made. Everything else follows a
-// moment later, or as soon as the pointer moves or something is typed. The picture is made again, out of sight, whenever
-// the windows or workspaces have changed.
+// A finished picture of each screen's overview is kept as well. The overview opens as that picture, in one single frame,
+// with the windows on top that have changed since it was made. Everything else follows a moment later, or as soon as the
+// pointer moves or something is typed. The picture is made again, out of sight, whenever the windows or workspaces have
+// changed.
 //
-// A graphics card draws the live overview about as fast as the picture. There it opens live from the first frame, because
-// changing from a picture to the real windows can be seen.
+// A graphics card draws the live overview about as fast. There it opens live from the first frame, because changing from
+// a picture to the real windows can be seen.
 Item {
     id: root
 
@@ -72,6 +72,10 @@ Item {
             settle.restart();
         }
         if (!ready || !ov.instant || !view) {
+            return false;
+        }
+        // With a graphics card everything is there just as soon. And they must not lie on top of a panel of KDE.
+        if (!software || view.hasPanel()) {
             return false;
         }
         if (ov.pictureReady) {
@@ -328,7 +332,7 @@ Item {
         flags: root.flags
         onClosing: close => close.accepted = false
         color: "transparent"
-        visible: root.ready && root.ov.instant && root.view !== null
+        visible: root.software && root.ready && root.ov.instant && root.view !== null
         x: (root.shown ? 0 : -30000) + screenAt.x + place.x
         y: screenAt.y + place.y
         width: Math.max(1, place.width)

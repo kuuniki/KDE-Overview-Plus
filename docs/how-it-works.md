@@ -10,10 +10,9 @@ pictures (`Icons.qml`), because KDE's icon item would read all of them again on 
 
 With a graphics card:
 
-1. When Meta is released, the dock and the search field are moved onto the screen that is in use (`Instant.qml`). They
-   wait in small windows far outside the screens, so this needs no drawing.
-2. The real Overview opens with live windows. The animation starts when every screen has drawn its first frame, and takes
-   a step with every frame of the monitor.
+1. When Meta is released, the Overview opens with live windows, its dock and its search field. KDE's own panels are gone
+   from the first frame, except one at the top, and are back with the first frame of closing.
+2. The animation starts when every screen has drawn its first frame, and takes a step with every frame of the monitor.
 
 Without a graphics card an animation would only have a few steps. There it opens in one step instead:
 
@@ -22,6 +21,9 @@ Without a graphics card an animation would only have a few steps. There it opens
 2. The Overview opens with nothing but that picture (`cover` in `ScreenView.qml`). If a window has drawn something new
    since the picture was made, that window is shown live on top of it.
 3. Everything else joins after a quarter of a second, or with the first key, click or pointer movement.
+
+While there is no picture, right after a window has moved for example, the dock and the search field go first. They wait
+in small windows far outside the screens (`Instant.qml`), so showing them needs no drawing.
 
 KWin runs one full-screen effect at a time and says nothing when it refuses to start another. So `Overview.qml`, `appear()`,
 checks that the Overview really started, puts the picture away if not, and tries again for half a second.
