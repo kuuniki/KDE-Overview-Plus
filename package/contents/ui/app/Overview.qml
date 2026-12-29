@@ -24,7 +24,7 @@ Parts {
 
     // Off when animations are off in all of KDE
     readonly property bool animated: Kirigami.Units.longDuration > 0
-    readonly property int duration: animated ? configuration.AnimationMs : 0
+    readonly property int duration: animated && configuration.Animate ? configuration.AnimationMs : 0
     readonly property int sideDuration: animated ? 250 : 0
     readonly property int shortDuration: Kirigami.Units.longDuration
 

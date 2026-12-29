@@ -2,127 +2,302 @@
 <ui version="4.0">
  <class>KDEOverviewConfig</class>
  <widget class="QWidget" name="KDEOverviewConfig">
-  <layout class="QFormLayout" name="formLayout">
-   <item row="0" column="0">
-    <widget class="QLabel">
-     <property name="text"><string>Opening animation (0 = off, GNOME uses 250 ms):</string></property>
+  <property name="minimumSize"><size><width>560</width><height>0</height></size></property>
+  <layout class="QVBoxLayout">
+   <item>
+    <widget class="QTabWidget" name="tabs">
+    <widget class="QWidget" name="tabOpening">
+     <attribute name="title"><string>Opening</string></attribute>
+     <layout class="QFormLayout">
+      <item row="0" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Animation:</string></property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QCheckBox" name="kcfg_Animate">
+        <property name="checked"><bool>true</bool></property>
+        <property name="text"><string>Animate opening and closing</string></property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Length:</string></property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QSpinBox" name="kcfg_AnimationMs">
+        <property name="suffix"><string> ms</string></property>
+        <property name="minimum"><number>50</number></property>
+        <property name="maximum"><number>1000</number></property>
+        <property name="singleStep"><number>25</number></property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QLabel">
+        <property name="text"><string>150 ms is quick. GNOME uses 250 ms.</string></property>
+        <property name="enabled"><bool>false</bool></property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Dock and search field:</string></property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="kcfg_InstantDock">
+        <property name="text"><string>Show at once, without fading in</string></property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Open with:</string></property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QCheckBox" name="kcfg_HotCorner">
+        <property name="text"><string>The top left corner of the screen</string></property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QLabel">
+        <property name="text"><string>Meta always opens it. Meta twice, or Meta+A, shows all apps.</string></property>
+        <property name="enabled"><bool>false</bool></property>
+       </widget>
+      </item>
+      <item row="6" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Screens:</string></property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QCheckBox" name="kcfg_FollowMouse">
+        <property name="text"><string>Search and dock on the screen with the pointer</string></property>
+        <property name="toolTip"><string>When off, they are on the screen of the active window.</string></property>
+       </widget>
+      </item>
+      <item row="7" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Workspaces:</string></property>
+       </widget>
+      </item>
+      <item row="7" column="1">
+       <widget class="QCheckBox" name="kcfg_ExtraWorkspace">
+        <property name="text"><string>Always keep one empty workspace at the end</string></property>
+       </widget>
+      </item>
+      <item row="8" column="1">
+       <spacer>
+        <property name="orientation"><enum>Qt::Vertical</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property>
+       </spacer>
+      </item>
+     </layout>
     </widget>
-   </item>
-   <item row="0" column="1">
-    <widget class="QSpinBox" name="kcfg_AnimationMs">
-     <property name="specialValueText"><string>Off, open at once</string></property>
-     <property name="suffix"><string> ms</string></property>
-     <property name="minimum"><number>0</number></property>
-     <property name="maximum"><number>1000</number></property>
-     <property name="singleStep"><number>25</number></property>
+    <widget class="QWidget" name="tabDock">
+     <attribute name="title"><string>Dock</string></attribute>
+     <layout class="QFormLayout">
+      <item row="0" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Icon size:</string></property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QCheckBox" name="kcfg_DockIconAuto">
+        <property name="checked"><bool>true</bool></property>
+        <property name="text"><string>Largest that fits</string></property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QSpinBox" name="kcfg_DockIconPx">
+        <property name="enabled"><bool>false</bool></property>
+        <property name="suffix"><string> px</string></property>
+        <property name="minimum"><number>16</number></property>
+        <property name="maximum"><number>128</number></property>
+        <property name="singleStep"><number>4</number></property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Space between icons:</string></property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QSpinBox" name="kcfg_DockSpacing">
+        <property name="suffix"><string> px</string></property>
+        <property name="minimum"><number>0</number></property>
+        <property name="maximum"><number>48</number></property>
+        <property name="singleStep"><number>2</number></property>
+       </widget>
+      </item>
+      <item row="3" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Background:</string></property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QSpinBox" name="kcfg_DockOpacity">
+        <property name="suffix"><string> % solid</string></property>
+        <property name="minimum"><number>0</number></property>
+        <property name="maximum"><number>100</number></property>
+        <property name="singleStep"><number>5</number></property>
+       </widget>
+      </item>
+      <item row="4" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Hiding:</string></property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QCheckBox" name="kcfg_DockAutoHide">
+        <property name="text"><string>Hide until the pointer reaches the bottom edge</string></property>
+        <property name="toolTip"><string>The windows get the room the dock would take.</string></property>
+       </widget>
+      </item>
+      <item row="5" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Apps:</string></property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QCheckBox" name="kcfg_DockShowRunning">
+        <property name="text"><string>Show open apps that are not pinned</string></property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QCheckBox" name="kcfg_DockRunningDots">
+        <property name="text"><string>Mark open apps with a dot</string></property>
+       </widget>
+      </item>
+      <item row="7" column="1">
+       <widget class="QLabel">
+        <property name="text"><string>Drag an app onto the dock to pin it. A full dock shrinks its icons.</string></property>
+        <property name="enabled"><bool>false</bool></property>
+       </widget>
+      </item>
+      <item row="8" column="1">
+       <spacer>
+        <property name="orientation"><enum>Qt::Vertical</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property>
+       </spacer>
+      </item>
+     </layout>
     </widget>
-   </item>
-   <item row="1" column="1">
-    <widget class="QCheckBox" name="kcfg_InstantDock">
-     <property name="text"><string>Show the dock and the search field the moment Meta is released</string></property>
+    <widget class="QWidget" name="tabSearch">
+     <attribute name="title"><string>Search</string></attribute>
+     <layout class="QFormLayout">
+      <item row="0" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Layout:</string></property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="kcfg_SearchLayout">
+        <item>
+         <property name="text"><string>Group name beside its results, as in GNOME</string></property>
+        </item>
+        <item>
+         <property name="text"><string>Group name above its results</string></property>
+        </item>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Find:</string></property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchWindows">
+        <property name="text"><string>Open windows</string></property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchSettings">
+        <property name="text"><string>System settings</string></property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchFiles">
+        <property name="text"><string>Files and places</string></property>
+       </widget>
+      </item>
+      <item row="4" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchCalculator">
+        <property name="text"><string>Sums and unit conversion</string></property>
+       </widget>
+      </item>
+      <item row="5" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchCommands">
+        <property name="text"><string>Shut down, restart, sleep, lock and log out</string></property>
+       </widget>
+      </item>
+      <item row="6" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchOther">
+        <property name="text"><string>Everything else KDE's search finds</string></property>
+        <property name="toolTip"><string>Shortcuts, software, bookmarks and more. These arrive a moment after the rest.</string></property>
+       </widget>
+      </item>
+      <item row="7" column="1">
+       <widget class="QLabel">
+        <property name="text"><string>Apps are always found.</string></property>
+        <property name="enabled"><bool>false</bool></property>
+       </widget>
+      </item>
+      <item row="8" column="0">
+       <widget class="QLabel">
+        <property name="text"><string>Speed:</string></property>
+       </widget>
+      </item>
+      <item row="8" column="1">
+       <widget class="QCheckBox" name="kcfg_SearchRemember">
+        <property name="text"><string>Remember answers until logout</string></property>
+        <property name="toolTip"><string>Results you have seen show at once the next time. Nothing is saved to disk.</string></property>
+       </widget>
+      </item>
+      <item row="9" column="1">
+       <spacer>
+        <property name="orientation"><enum>Qt::Vertical</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property>
+       </spacer>
+      </item>
+     </layout>
     </widget>
-   </item>
-   <item row="2" column="1">
-    <widget class="QCheckBox" name="kcfg_HotCorner">
-     <property name="text"><string>Open from the top left corner of the screen</string></property>
+    <widget class="QWidget" name="tabAbout">
+     <attribute name="title"><string>Updates</string></attribute>
+     <layout class="QVBoxLayout">
+      <item>
+       <widget class="QLabel">
+        <property name="text"><string>&lt;p&gt;&lt;a href=&quot;kdeoverview:update&quot;&gt;Update now&lt;/a&gt;&lt;/p&gt;&lt;p&gt;It also updates itself every day, a few minutes after login, and when KDE is updated.&lt;/p&gt;&lt;p&gt;To turn it off or uninstall it, right-click &lt;b&gt;KDE Overview&lt;/b&gt; in the app menu.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/kuuniki/KDE-Overview&quot;&gt;Help and source code&lt;/a&gt;&lt;/p&gt;</string></property>
+        <property name="textFormat"><enum>Qt::RichText</enum></property>
+        <property name="wordWrap"><bool>true</bool></property>
+        <property name="openExternalLinks"><bool>true</bool></property>
+        <property name="alignment"><set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set></property>
+       </widget>
+      </item>
+      <item>
+       <spacer>
+        <property name="orientation"><enum>Qt::Vertical</enum></property>
+        <property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property>
+       </spacer>
+      </item>
+     </layout>
     </widget>
-   </item>
-   <item row="3" column="1">
-    <widget class="QCheckBox" name="kcfg_FollowMouse">
-     <property name="text"><string>Search and dock on the screen with the pointer (off: on the screen of the active window)</string></property>
-    </widget>
-   </item>
-   <item row="4" column="1">
-    <widget class="QCheckBox" name="kcfg_ExtraWorkspace">
-     <property name="text"><string>Always keep one empty workspace at the end</string></property>
-    </widget>
-   </item>
-   <item row="5" column="0">
-    <widget class="QLabel">
-     <property name="text"><string>Dock icons:</string></property>
-    </widget>
-   </item>
-   <item row="5" column="1">
-    <widget class="QComboBox" name="kcfg_DockIconSize">
-     <item>
-      <property name="text"><string>Largest that fits</string></property>
-     </item>
-     <item>
-      <property name="text"><string>Small</string></property>
-     </item>
-     <item>
-      <property name="text"><string>Medium</string></property>
-     </item>
-     <item>
-      <property name="text"><string>Large</string></property>
-     </item>
-    </widget>
-   </item>
-   <item row="6" column="1">
-    <widget class="QCheckBox" name="kcfg_DockShowRunning">
-     <property name="text"><string>Show open apps that are not pinned</string></property>
-    </widget>
-   </item>
-   <item row="7" column="1">
-    <widget class="QCheckBox" name="kcfg_DockRunningDots">
-     <property name="text"><string>Mark open apps with a dot</string></property>
-    </widget>
-   </item>
-   <item row="8" column="0">
-    <widget class="QLabel">
-     <property name="text"><string>Search results:</string></property>
-    </widget>
-   </item>
-   <item row="8" column="1">
-    <widget class="QComboBox" name="kcfg_SearchLayout">
-     <item>
-      <property name="text"><string>Group name beside its results, as in GNOME</string></property>
-     </item>
-     <item>
-      <property name="text"><string>Group name above its results</string></property>
-     </item>
-    </widget>
-   </item>
-   <item row="9" column="0">
-    <widget class="QLabel">
-     <property name="text"><string>Search shows:</string></property>
-    </widget>
-   </item>
-   <item row="9" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchWindows">
-     <property name="text"><string>Open windows</string></property>
-    </widget>
-   </item>
-   <item row="10" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchSettings">
-     <property name="text"><string>System settings</string></property>
-    </widget>
-   </item>
-   <item row="11" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchFiles">
-     <property name="text"><string>Files and places</string></property>
-    </widget>
-   </item>
-   <item row="12" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchCalculator">
-     <property name="text"><string>Calculator and unit conversion</string></property>
-    </widget>
-   </item>
-   <item row="13" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchCommands">
-     <property name="text"><string>Shut down, restart, sleep, lock and log out</string></property>
-    </widget>
-   </item>
-   <item row="14" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchOther">
-     <property name="text"><string>Everything else KDE's search finds (shortcuts, software, bookmarks; these come a moment later)</string></property>
-    </widget>
-   </item>
-   <item row="15" column="1">
-    <widget class="QCheckBox" name="kcfg_SearchRemember">
-     <property name="text"><string>Remember answers until logout, to show them at once (never saved to disk)</string></property>
     </widget>
    </item>
   </layout>
  </widget>
+ <connections>
+  <connection>
+   <sender>kcfg_Animate</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>kcfg_AnimationMs</receiver>
+   <slot>setEnabled(bool)</slot>
+  </connection>
+  <connection>
+   <sender>kcfg_DockIconAuto</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>kcfg_DockIconPx</receiver>
+   <slot>setDisabled(bool)</slot>
+  </connection>
+ </connections>
 </ui>

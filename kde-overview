@@ -14,6 +14,7 @@ effect_dir=$data/kwin/effects/$id
 old_dir=$data/kwin/effects/$old_id
 units=$config/systemd/user
 desktop_file=$data/applications/kde-overview.desktop
+link_file=$data/applications/kde-overview-link.desktop
 
 meta=16777250
 meta_a=268435521
@@ -340,8 +341,41 @@ END
         || say "Automatic updates could not be turned on (systemctl --user failed)."
 }
 
+# Choices made in older versions, in the form the settings window now shows them.
+carry_settings() {
+    local group=Effect-$id size
+    if [ "$(kreadconfig6 --file kwinrc --group $group --key AnimationMs --default 150)" = 0 ]; then
+        kwriteconfig6 --file kwinrc --group $group --key Animate false
+        kwriteconfig6 --file kwinrc --group $group --key AnimationMs --delete
+    fi
+    size=$(kreadconfig6 --file kwinrc --group $group --key DockIconSize --default 0)
+    case $size in
+        1) size=32 ;;
+        2) size=48 ;;
+        3) size=64 ;;
+        *) size= ;;
+    esac
+    if [ -n "$size" ]; then
+        kwriteconfig6 --file kwinrc --group $group --key DockIconAuto false
+        kwriteconfig6 --file kwinrc --group $group --key DockIconPx $size
+        kwriteconfig6 --file kwinrc --group $group --key DockIconSize --delete
+    fi
+}
+
 install_menu_entry() {
+    carry_settings
     mkdir -p "$data/applications"
+    # "Update now" in the settings window is a link, and this is what opens it.
+    cat > "$link_file" <<END
+[Desktop Entry]
+Type=Application
+Name=KDE Overview
+Icon=view-app-grid-symbolic
+Exec="$source_dir/kde-overview" link %u
+MimeType=x-scheme-handler/kdeoverview;
+NoDisplay=true
+END
+    command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
     cat > "$desktop_file" <<END
 [Desktop Entry]
 Type=Application
@@ -412,7 +446,7 @@ uninstall() {
         remove_old_name
     fi
     rm -f "${units:?}/kde-overview-update.service" "${units:?}/kde-overview-update.timer" \
-        "${units:?}/kde-overview-update.path" "${desktop_file:?}"
+        "${units:?}/kde-overview-update.path" "${desktop_file:?}" "${link_file:?}"
     systemctl --user daemon-reload 2>/dev/null
     rm -rf "${effect_dir:?}" "${state:?}"
     kwriteconfig6 --file kwinrc --group Plugins --key ${id}Enabled --delete
@@ -667,7 +701,24 @@ case ${1:-} in
     uninstall) uninstall ;;
     update) update "${2:-}" ;;
     toggle) toggle ;;
-    settings) exec systemsettings kcm_kwin_effects ;;
+    settings)
+        # Straight to this effect's own window. Without kcmshell6, KDE's list of effects has a button for it.
+        # An older kcmshell6 does not know --caption and stops at once, so it is tried without.
+        module=kwin/effects/configs/kcm_kwin4_genericscripted
+        if command -v kcmshell6 >/dev/null; then
+            kcmshell6 --caption "KDE Overview" --icon view-app-grid-symbolic $module --args "$id KWin/Effect" \
+                || kcmshell6 --icon view-app-grid-symbolic $module --args "$id KWin/Effect" \
+                || systemsettings kcm_kwin_effects
+        else
+            exec systemsettings kcm_kwin_effects
+        fi
+        ;;
+    link)
+        # Only what is harmless when any program or web page asks for it.
+        case ${2:-} in
+            kdeoverview:update|kdeoverview://update|kdeoverview:update/) update ;;
+        esac
+        ;;
     check)
         check
         result=$?

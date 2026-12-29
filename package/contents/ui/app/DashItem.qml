@@ -8,6 +8,8 @@ Item {
     required property var ov
     required property var view
     required property real iconSize
+    // Room between two icons
+    property real gap: 16
     property string label: ""
     property var icon: null
     property bool running: false
@@ -22,14 +24,14 @@ Item {
         clicked(false);
     }
 
-    width: iconSize + 16
+    width: iconSize + gap
     height: iconSize + 12
 
     Rectangle {
         anchors.fill: parent
-        anchors.leftMargin: 2
-        anchors.rightMargin: 2
-        radius: 16
+        anchors.leftMargin: root.gap >= 4 ? 2 : 0
+        anchors.rightMargin: anchors.leftMargin
+        radius: Math.min(16, width / 2)
         color: tap.pressed ? root.theme.surfaceActive
              : root.checked ? root.theme.surfaceChecked
              : root.hovered && root.hoverable ? root.theme.surfaceHover : "transparent"
