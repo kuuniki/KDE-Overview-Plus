@@ -88,7 +88,7 @@ look up exchange rates.
 
 **Is it fast?**<br>
 It was built to be. It has been used on a PC with an NVIDIA card and monitors running at 360 and 170 Hz. The price is memory:
-about 250 MB when it was last measured. [Measurements](docs/bench)
+about 270 MB when it was last measured. [Measurements](docs/bench)
 
 **Who controls the updates?**<br>
 They come straight from this repository, so installing it means trusting its owner.
