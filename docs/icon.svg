@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b3a8c"/>
+      <stop offset="0.6" stop-color="#b0688f"/>
+      <stop offset="1" stop-color="#f3a37a"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#26262b"/>
+  <rect x="46" y="15" width="36" height="8" rx="4" fill="#5a5a63"/>
+  <rect x="18" y="31" width="92" height="56" rx="8" fill="url(#sky)"/>
+  <rect x="26" y="39" width="42" height="24" rx="4" fill="#f4f5f7"/>
+  <rect x="74" y="39" width="28" height="24" rx="4" fill="#3daee9"/>
+  <rect x="26" y="69" width="28" height="11" rx="4" fill="#3daee9"/>
+  <rect x="60" y="69" width="42" height="11" rx="4" fill="#f4f5f7"/>
+  <rect x="34" y="95" width="60" height="18" rx="9" fill="#44444c"/>
+  <circle cx="46" cy="104" r="4.5" fill="#3daee9"/>
+  <circle cx="58" cy="104" r="4.5" fill="#f6c453"/>
+  <circle cx="70" cy="104" r="4.5" fill="#5fcf80"/>
+  <circle cx="82" cy="104" r="4.5" fill="#ee6c7d"/>
+</svg>
