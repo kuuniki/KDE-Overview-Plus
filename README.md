@@ -89,18 +89,23 @@ same machine:
 
 | | KDE Overview | GNOME Shell 51.2, no animations |
 | --- | --- | --- |
-| Meta to the first picture | **38 ms** | 74 ms |
-| Meta to live windows (last frame drawn) | 119 ms | **96 ms** |
-| Letter pressed to results | **38 ms** | 196 ms |
+| Meta to the first picture | **59 ms** | 67 ms |
+| Meta to the last frame drawn | **59 ms** | 89 ms |
+| Letter pressed to results | **34 ms** | 196 ms |
 
-- **First picture:** the whole Overview in both. KDE Overview shows a picture it saved when a window last moved.
-- **Live windows:** the real windows then replace that saved picture. Something that changed inside a window since then
-  only shows from this moment. GNOME draws live windows from the start, and its last frame looks like its first.
+- **First picture:** the whole Overview in both. KDE Overview shows a picture it saved when a window last moved, with
+  every window that has changed since then drawn live on top. GNOME draws all windows live.
+- **Last frame:** KDE Overview is finished with its first frame. A quarter of a second later it draws again behind the
+  picture to get ready for the pointer and the keyboard, which changes nothing you can see.
 - **Results:** GNOME waits 150 ms after a letter before it searches, and shows "Searching…" meanwhile.
 
-GNOME turns its animations off when there is no graphics card. There are no numbers for a real graphics card yet.
+GNOME is ahead in two things: it draws a single frame faster (20 ms against 54 ms, but it needs two or three), and a typed
+letter itself appears after 29 ms instead of 34 ms, though without results.
 
-The price is memory: KWin uses about 370 MB more.
+GNOME turns its animations off when there is no graphics card. There are no numbers for a real graphics card yet. With one,
+KDE Overview opens differently: the saved picture goes first, in a window of its own.
+
+The price is memory: KWin uses about 250 MB more.
 The full tables are in [docs/bench](docs/bench).
 
 ## Missing compared with GNOME

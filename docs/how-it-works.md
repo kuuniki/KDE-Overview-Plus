@@ -9,10 +9,14 @@ when KDE is updated. The C files in `tests/` are only used for testing and are n
 2. `Instant.qml` keeps a finished picture of each screen's Overview in a window far outside the screens. It is made
    again, out of sight, after windows or workspaces have changed. If a window only draws something new, at most every
    30 seconds.
-3. When Meta is released, that window is moved onto the screen, with the dock and the search field on top. This needs
-   no drawing, so it is there with the next frame.
-4. The real Overview opens behind it, shows the same picture first, and changes to the live windows when the pointer
-   moves over them, a window changes or a key selects one.
+3. When Meta is released, that window is moved onto the screen. This needs no drawing, so it is there with the next frame.
+   Without a graphics card this step is left out, because KWin would need almost as long for it as for the next one.
+4. The real Overview opens with nothing but the same picture (`cover` in `ScreenView.qml`). If a window has drawn
+   something new since the picture was made, that window is shown live on top of it.
+5. Everything else joins after a quarter of a second, or with the first key, click or pointer movement. All windows are
+   live when the pointer moves over them or a key selects one.
+
+While there is no picture, right after a window has moved for example, only the dock and the search field go first.
 
 KWin runs one full-screen effect at a time and says nothing when it refuses to start another. So `main.qml`, `appear()`,
 checks that the Overview really started, puts the picture away if not, and tries again for half a second.
