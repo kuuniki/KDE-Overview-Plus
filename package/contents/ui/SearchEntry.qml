@@ -28,6 +28,15 @@ FocusScope {
         return true;
     }
 
+    function press(event) {
+        if (hold(event)) {
+            event.accepted = true;
+            return;
+        }
+        flush();
+        key(event);
+    }
+
     function flush() {
         holdTimer.stop();
         if (pending !== "") {
@@ -78,6 +87,7 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         width: 16
         height: 16
+        visible: !root.ov.asleep
         source: "search-symbolic"
         color: root.theme.fg
         isMask: true
@@ -86,7 +96,7 @@ FocusScope {
     Text {
         anchors.left: input.left
         anchors.verticalCenter: parent.verticalCenter
-        visible: input.text.length === 0
+        visible: input.text.length === 0 && !root.ov.asleep
         text: "Type to search"
         color: root.theme.hint
         font.pixelSize: root.theme.fontSize
@@ -113,14 +123,7 @@ FocusScope {
             }
         }
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: event => {
-            if (root.hold(event)) {
-                event.accepted = true;
-                return;
-            }
-            root.flush();
-            root.key(event);
-        }
+        Keys.onPressed: event => root.press(event)
     }
 
     Item {

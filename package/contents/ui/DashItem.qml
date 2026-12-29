@@ -18,6 +18,10 @@ Item {
     signal clicked(bool newWindow)
     signal menu()
 
+    function choose() {
+        clicked(false);
+    }
+
     width: iconSize + 16
     height: iconSize + 12
 
@@ -40,7 +44,7 @@ Item {
         height: root.iconSize
         roundToIconSize: false
         source: root.icon
-        visible: root.icon !== null
+        visible: root.icon !== null && !root.ov.asleep
     }
 
     Rectangle {
@@ -50,7 +54,7 @@ Item {
         color: root.theme.fg
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - 5
-        visible: root.running
+        visible: root.running && !root.ov.asleep
     }
 
     HoverHandler {

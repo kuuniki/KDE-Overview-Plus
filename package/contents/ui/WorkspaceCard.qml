@@ -21,6 +21,10 @@ Item {
     readonly property real screenScale: width / view.width
     readonly property real slotScale: width / view.cardWidthForWindows
 
+    function choose() {
+        clicked();
+    }
+
     function windowItems() {
         const items = [];
         for (let i = 0; i < windows.count; i++) {
@@ -80,7 +84,7 @@ Item {
 
     CardFrame {
         anchors.fill: parent
-        opacity: root.ov.pictured ? 0 : 1
+        visible: amount > 0 && !root.ov.pictured
         amount: root.view.spread
     }
 
@@ -98,9 +102,7 @@ Item {
         visible: root.ov.dragWindow !== null && dropHere
         readonly property bool dropHere: {
             const p = root.ov.dragPos;
-            const view = root.view;
-            const x = p.x - root.screenX, y = p.y - root.screenY;
-            return x >= root.x && x < root.x + root.width && y >= root.y && y < root.y + root.height
+            return root.contains(root.mapFromItem(root.view, p.x - root.screenX, p.y - root.screenY))
                 && !root.ov.dragWindow?.desktops.includes(root.desktop);
         }
     }

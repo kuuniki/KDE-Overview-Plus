@@ -10,8 +10,10 @@ import org.kde.kirigami as Kirigami
 // it draws nothing but the same picture, and the windows that have changed since it was made. Everything else follows a
 // moment later, or as soon as the pointer moves or something is typed.
 //
-// Without a graphics card, showing a window as large as the screen takes about as long as the overview itself. There
-// only the dock and the search field go first, in small windows of their own.
+// Without a graphics card, showing a window as large as the screen takes almost as long as the overview itself. There
+// that window is left out, and the overview shows the picture in one single frame.
+//
+// As long as there is no picture, the dock and the search field go first, in small windows of their own.
 //
 // The picture is made again, out of sight, whenever the windows or workspaces have changed.
 Item {
@@ -28,8 +30,8 @@ Item {
     property bool shown: false
     // Only the dock and the search field are wanted, because the overview opens on something else than the windows
     property bool bare: false
-    // KWin draws with the processor. Then the finished picture would take as long as the overview itself, and only
-    // delay it, so the dock and the search field go first there.
+    // KWin draws with the processor. Then showing the window with the finished picture takes almost as long as the
+    // overview itself and would only delay it, so the overview opens at once.
     readonly property bool software: /OpenGL renderer string:.*(llvmpipe|softpipe|swrast)/.test(KWin.Workspace.supportInformation())
     // The finished picture is shown, not only the dock and the search field
     readonly property bool pictured: fresh && !bare
@@ -76,8 +78,11 @@ Item {
         if (!ready || !ov.instant || !view) {
             return false;
         }
+        bare = ov.wanted !== 1;
+        if (software && pictured) {
+            return false;
+        }
         shown = true;
-        bare = software || ov.wanted !== 1;
         return true;
     }
 
@@ -95,6 +100,9 @@ Item {
         const now = Object.assign({}, marked);
         now[String(window.internalId)] = true;
         marked = now;
+        if (ov.covering) {
+            ov.wake();
+        }
         if (window.desktopWindow) {
             backgroundMarked = true;
             if (ov.visible && !ov.starting) {

@@ -86,13 +86,11 @@ FocusScope {
 
     // KWin clears its view before each frame. In the right colour that is the background already, without a
     // rectangle as large as the screen on top. The window the picture is taken in keeps its own rectangle.
-    readonly property var holderWindow: Window.window
     readonly property bool cleared: ov.visible && !ov.posing
     onClearedChanged: tint()
-    onHolderWindowChanged: tint()
     function tint() {
-        if (cleared && holderWindow) {
-            holderWindow.color = theme.base;
+        if (cleared && cover.holderWindow) {
+            cover.holderWindow.color = theme.base;
         }
     }
     Component.onCompleted: updateWallpaper()
@@ -162,7 +160,25 @@ FocusScope {
     }
 
     function takeFocus() {
-        entry.forceActiveFocus();
+        (ov.covering ? cover : entry).forceActiveFocus();
+    }
+
+    // A click that came before the item under the pointer was there to receive it
+    function clickAt(x, y) {
+        let item = root;
+        let target = null;
+        while (item) {
+            item = Array.from(item.children).reverse().find(child => child !== cover && child.visible
+                && child.contains(root.mapToItem(child, x, y)));
+            if (item && typeof item.choose === "function") {
+                target = item;
+            }
+        }
+        if (target) {
+            target.choose();
+        } else if (y > entryRect.y + entryRect.height && y < dashRect.y) {
+            ov.close();
+        }
     }
 
     // Index of the workspace at this point of the screen, or -1
@@ -341,23 +357,64 @@ FocusScope {
     // The picture that was kept ready: the workspaces with their windows, as they look when the overview is open.
     // It stays for a moment after the live windows have taken over, so that no frame is without them.
     readonly property bool hasPicture: pictureData.status === Image.Ready
-    Image {
-        id: pictureData
-        anchors.fill: parent
-        cache: false
-        // Only used if the shader below does not work on this graphics card
-        visible: picture.visible && picture.status === ShaderEffect.Error
-        // Always loaded, so that opening does not have to wait for it
-        source: root.ov.pictureOf(root.screen.name)
-    }
-    // Drawn without blending: the picture has no holes, and plain copying is the cheapest way to fill a screen.
-    ShaderEffect {
-        id: picture
-        anchors.fill: parent
-        visible: (root.ov.pictured || linger.running) && !(root.ov.searching && root.primary)
-        blending: false
-        property var source: pictureData
-        fragmentShader: Qt.resolvedUrl("../shaders/opaque.frag.qsb")
+    readonly property alias cover: cover
+    // With its picture, the overview opens as this item alone. The rest, which is a lot more to set up, joins it a
+    // moment later, or at the first sign of the pointer or the keyboard (see main.qml).
+    Item {
+        id: cover
+        readonly property var holderWindow: Window.window
+        width: root.width
+        height: root.height
+        z: -1
+        onHolderWindowChanged: root.tint()
+        Keys.onPressed: event => {
+            if (root.ov.covering) {
+                root.ov.wake();
+                entry.press(event);
+            }
+        }
+
+        Image {
+            id: pictureData
+            anchors.fill: parent
+            cache: false
+            // Only used if the shader below does not work on this graphics card
+            visible: picture.visible && picture.status === ShaderEffect.Error
+            // Always loaded, so that opening does not have to wait for it
+            source: root.ov.pictureOf(root.screen.name)
+        }
+        // Drawn without blending: the picture has no holes, and plain copying is the cheapest way to fill a screen.
+        ShaderEffect {
+            id: picture
+            anchors.fill: parent
+            visible: (root.ov.pictured || linger.running) && !(root.ov.searching && root.primary)
+            blending: false
+            property var source: pictureData
+            fragmentShader: Qt.resolvedUrl("../shaders/opaque.frag.qsb")
+        }
+
+        MouseArea {
+            property point first: Qt.point(-1, -1)
+            anchors.fill: parent
+            enabled: root.ov.covering || pressed
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onEnabledChanged: first = Qt.point(-1, -1)
+            onPositionChanged: mouse => {
+                if (first.x < 0) {
+                    first = Qt.point(mouse.x, mouse.y);
+                } else if (mouse.x !== first.x || mouse.y !== first.y) {
+                    root.ov.wake();
+                }
+            }
+            onWheel: root.ov.wake()
+            onPressed: root.ov.wake()
+            onClicked: mouse => {
+                if (mouse.button === Qt.LeftButton) {
+                    root.clickAt(mouse.x, mouse.y);
+                }
+            }
+        }
     }
     Timer {
         id: linger
@@ -488,7 +545,7 @@ FocusScope {
         active: root.primary && root.ov.searching
         priming: root.primary && root.ov.priming && root.ov.pictured && !root.ov.searching
         // Behind the picture while it is only drawn for the graphics driver's sake
-        z: priming ? -1 : 0
+        z: priming ? -2 : 0
         x: (root.width - width) / 2
         y: root.topInset + root.searchHeight + root.spacing
         width: Math.min(1044, root.width - 48)

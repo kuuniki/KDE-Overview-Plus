@@ -148,6 +148,7 @@ Item {
 
                 Grid {
                     anchors.centerIn: parent
+                    visible: !root.ov.asleep
                     columns: 3
                     spacing: root.iconSize * 0.09
                     Repeater {

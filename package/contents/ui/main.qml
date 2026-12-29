@@ -31,6 +31,9 @@ KWin.SceneEffect {
     // little to do. They are drawn for real a moment later, or as soon as the pointer moves or something is typed.
     property bool awake: false
     readonly property bool asleep: pictured && !awake && !searching
+    // Until then, not even the hidden items are there, only the item with the picture (see ScreenView.qml). A window
+    // that has changed since the picture was made needs them right away.
+    property bool covering: false
     // At that moment the search page is drawn once behind the picture as well, so that the graphics driver has set
     // up everything the page needs before the first letter is typed.
     property bool priming: false
@@ -170,10 +173,8 @@ KWin.SceneEffect {
                 startTimer.start();
                 return;
             }
-            prepare(target);
-            if (!appear()) {
-                return;
-            }
+            start();
+            return;
         }
         if (to !== target) {
             animateTo(target, value < 0.1 ? Easing.OutSine : Easing.OutQuad);
@@ -202,6 +203,7 @@ KWin.SceneEffect {
         }
         quick.hide();
         visible = false;
+        covering = false;
         pictured = false;
         priming = false;
         timing = false;
@@ -219,6 +221,7 @@ KWin.SceneEffect {
     function start() {
         pictured = wanted === 1 && quick.fresh && !quick.backgroundMarked && Object.values(views).every(view => view.hasPicture);
         awake = false;
+        covering = pictured && Object.keys(quick.marked).length === 0;
         jump = pictured;
         prepare(wanted);
         if (!appear()) {
@@ -235,8 +238,31 @@ KWin.SceneEffect {
         return grab ? grab.url : "";
     }
 
+    function uncover() {
+        if (!covering) {
+            return;
+        }
+        covering = false;
+        for (const name in views) {
+            const view = views[name];
+            if (view.cover.parent !== view) {
+                view.parent = view.cover.parent;
+                view.cover.parent = view;
+            }
+        }
+        if (primaryView) {
+            primaryView.takeFocus();
+        }
+    }
+    onPicturedChanged: {
+        if (!pictured) {
+            uncover();
+        }
+    }
+
     function wake() {
         wakeTimer.stop();
+        uncover();
         if (!awake) {
             awake = true;
             priming = pictured && !searching;
@@ -416,7 +442,7 @@ KWin.SceneEffect {
         if (!view) {
             return;
         }
-        view.parent = holder;
+        (covering && view.hasPicture ? view.cover : view).parent = holder;
         if (view === primaryView) {
             view.takeFocus();
         }
@@ -436,9 +462,11 @@ KWin.SceneEffect {
         running = false;
         wakeTimer.stop();
         priming = false;
+        covering = false;
         // Take the items back before KWin throws the view away.
         for (const name in views) {
             views[name].parent = shelf;
+            views[name].cover.parent = views[name];
         }
         value = 0;
         from = 0;
@@ -500,7 +528,7 @@ KWin.SceneEffect {
 
     // Times the first picture of every opening.
     Connections {
-        target: (ov.timing || ov.priming) && ov.primaryView ? ov.primaryView.Window.window : null
+        target: (ov.timing || ov.priming) && ov.primaryView ? ov.primaryView.cover.holderWindow : null
         function onAfterRendering() {
             ov.priming = false;
             if (!ov.timing) {

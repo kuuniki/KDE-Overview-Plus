@@ -72,6 +72,7 @@ Item {
     Item {
         id: preview
         anchors.fill: parent
+        visible: !root.covered
         scale: root.grow
         Behavior on scale {
             enabled: root.ready
@@ -111,19 +112,21 @@ Item {
         }
     }
 
+    function choose() {
+        if (card.current || ov.to === 2) {
+            ov.activateWindow(window);
+        } else {
+            card.clicked();
+        }
+    }
+
     HoverHandler {
         id: hover
     }
 
     TapHandler {
         acceptedButtons: Qt.LeftButton
-        onTapped: {
-            if (root.card.current || root.ov.to === 2) {
-                root.ov.activateWindow(root.window);
-            } else {
-                root.card.clicked();
-            }
-        }
+        onTapped: root.choose()
     }
 
     TapHandler {
@@ -166,7 +169,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height * (1 + (root.grow - 1) / 2) - height * 0.7
         scale: root.ov.iconVisibility
-        visible: scale > 0
+        visible: scale > 0 && !root.covered
     }
 
     Pill {
