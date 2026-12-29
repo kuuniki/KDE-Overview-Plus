@@ -24,8 +24,9 @@ What is measured, and how:
                  Also: Meta is released -> the last frame before KWin stops drawing for 100 ms. That frame
                  can show the same picture again, and from then on the Overview reacts to the pointer.
   frame time     time between the frames in between. A frame that misses a 60 Hz refresh counts as dropped.
-  search         a letter is pressed -> a screenshot shows the results area at least half way to its final picture.
-                 It is found by taking screenshots in a loop, so it is only as fine as one screenshot takes.
+  search         a letter is pressed -> the first frame after it is on screen. No screenshots are taken meanwhile,
+                 because they slow KWin down. Whether that frame already holds the results is checked apart: one
+                 screenshot, asked for right after the letter, has to look like the final results.
   idle           KWin's CPU use and memory with the Overview closed, minus the same KWin without the Overview.
 Frame times come from KWin's own log (KWIN_LOG_PERFORMANCE_DATA).
 """
@@ -239,7 +240,7 @@ def inner(args):
     session = Session(args)
     session.start()
     session.open_windows()
-    result = {"label": args.label, "opens": [], "searches": [], "failed": 0}
+    result = {"label": args.label, "opens": [], "letters": [], "checks": [], "failed": 0}
     info = busctl("call", "org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
     for key in ("OpenGL renderer string", "OpenGL version string", "KWin version", "Qt Version"):
         for line in info.replace("\\n", "\n").splitlines():
@@ -254,7 +255,8 @@ def inner(args):
             session.input("key", META)
             time.sleep(settle)
         for run in range(args.runs):
-            release = session.input("key", META)[-1][1]
+            # Connected well before the key: connecting makes KWin draw a frame of its own.
+            release = session.input("sleep", "300", "key", META)[-1][1]
             time.sleep(settle)
             if not session.is_open():
                 result["failed"] += 1
@@ -317,27 +319,9 @@ def inner(args):
         for run in range(args.runs):
             session.input("key", META)
             time.sleep(settle)
-            before = session.capture(area)["data"]
-            typing = subprocess.Popen([os.path.join(args.tools, "fakeinput"), "sleep", "150", "type", args.letter],
-                                      stdout=subprocess.PIPE, text=True, env=dict(os.environ, FAKEINPUT_PRESSES="1"))
-            samples = []
-            end = now() + int(args.search_wait * 1e9)
-            while now() < end:
-                asked = now()
-                data = session.capture(area)["data"]
-                samples.append((asked, now(), data))
-            press = [int(line.split()[2]) for line in typing.communicate()[0].splitlines() if line.startswith("press")][0]
-            final = samples[-1][2]
-            total = distance(before, final)
-            half = None
-            for asked, answered, data in samples:
-                if asked >= press and total > 0 and distance(data, final) <= total / 2:
-                    half = (answered - press) / 1e6
-                    break
-            if half is None:
-                result["failed"] += 1
-            else:
-                result["searches"].append(half)
+            log = session.input("sleep", "300", "type", args.letter, "sleep", "300", presses=True)
+            result["letters"].append(next(moment for kind, moment in log if kind == "press"))
+            time.sleep(settle)
             if run == 0:
                 session.save("search")
             session.input("key", META)
@@ -347,6 +331,27 @@ def inner(args):
                 session.input("key", "1")
                 session.input("key", "1")
                 time.sleep(settle)
+
+        # One screenshot right after the letter: are the results there at once?
+        for run in range(min(args.runs, 10)):
+            session.input("key", META)
+            time.sleep(settle)
+            before = session.capture(area)["data"]
+            typing = subprocess.Popen([os.path.join(args.tools, "fakeinput"), "sleep", "300", "type", args.letter],
+                                      stdout=subprocess.PIPE, text=True, env=dict(os.environ, FAKEINPUT_PRESSES="1"))
+            time.sleep(0.32)
+            asked = now()
+            early = session.capture(area)["data"]
+            answered = now()
+            press = [int(line.split()[2]) for line in typing.communicate()[0].splitlines() if line.startswith("press")][0]
+            time.sleep(settle)
+            final = session.capture(area)["data"]
+            if asked >= press:
+                result["checks"].append([(asked - press) / 1e6, (answered - press) / 1e6,
+                                         distance(early, final) / max(1, distance(before, final))])
+            session.input("key", "1")
+            session.input("key", "1")
+            time.sleep(settle)
 
         session.input("down", META, "key", "30", "up", META)
         time.sleep(settle + 1)
@@ -408,7 +413,12 @@ def analyse(result):
         shown = [max(frame["flip"], frame["end"]) for frame in frames if frame["start"] >= since]
         if shown:
             finished.append((min(shown) - release) / 1e6)
-    return {"finished": finished, "first": first, "drawn": drawn, "settled": settled, "intervals": intervals, "renders": renders, "dropped": dropped,
+    letters = []
+    for press in result["letters"]:
+        shown = [max(frame["flip"], frame["end"]) for frame in frames if frame["start"] >= press]
+        if shown:
+            letters.append((min(shown) - press) / 1e6)
+    return {"letters": letters, "finished": finished, "first": first, "drawn": drawn, "settled": settled, "intervals": intervals, "renders": renders, "dropped": dropped,
             "frames": [len(first) and (len(intervals) + len(first)) / len(first)]}
 
 
@@ -446,7 +456,6 @@ def main():
     parser.add_argument("--height", type=int, default=1440)
     parser.add_argument("--idle", type=float, default=30, help="seconds of idle time to measure")
     parser.add_argument("--settle", type=float, default=None, help="seconds to wait after each key")
-    parser.add_argument("--search-wait", type=float, default=None, help="seconds to watch the search results appear")
     parser.add_argument("--letter", default="k")
     parser.add_argument("--hold", type=int, default=80, help="ms a key stays down, like a finger on it")
     parser.add_argument("--out", default=os.path.join(REPO, "bench-results"))
@@ -470,8 +479,6 @@ def main():
     software = not (os.path.isdir("/dev/dri") and any(n.startswith("renderD") for n in os.listdir("/dev/dri")))
     if args.settle is None:
         args.settle = 2.5 if software else 1.2
-    if args.search_wait is None:
-        args.search_wait = 3 if software else 1.5
 
     versions = [("without", None)] + [prepare(version, work) for version in args.versions]
     results = []
@@ -494,7 +501,7 @@ def main():
                    "--label", label.replace(" ", "-").replace("/", "_"), "--dir", home, "--tools", tools,
                    "--result", result_file, "--runs", str(args.runs), "--width", str(args.width),
                    "--height", str(args.height), "--idle", str(args.idle), "--settle", str(args.settle),
-                   "--search-wait", str(args.search_wait), "--letter", args.letter, "--out", args.out, "--hold", str(args.hold)]
+                   "--letter", args.letter, "--out", args.out, "--hold", str(args.hold)]
         if package:
             command += ["--package", package]
         subprocess.run(command, env=env, check=True)
@@ -514,7 +521,7 @@ def main():
         "| | " + " | ".join(result["label"] for result in results[1:]) + " |",
         "| --- |" + " --- |" * (len(results) - 1),
     ]
-    rows = [[] for _ in range(13)]
+    rows = [[] for _ in range(14)]
     for result in results[1:]:
         numbers = analyse(result)
         rows[0].append(spread(numbers["drawn"]))
@@ -526,17 +533,20 @@ def main():
         rows[6].append(spread(numbers["intervals"], 1))
         rows[7].append(spread(numbers["renders"], 1))
         rows[8].append(spread(numbers["dropped"]) + f" of {numbers['frames'][0]:.1f} drawn")
-        rows[9].append(spread(result["searches"]))
-        rows[10].append(f"{result['idle_cpu'] - base['idle_cpu']:+.2f} ({result['idle_cpu']:.2f} with, {base['idle_cpu']:.2f} without)")
-        rows[11].append(f"{result['memory']['pss'] - base['memory']['pss']:+.0f} ({result['memory']['pss']:.0f} with, {base['memory']['pss']:.0f} without)")
-        rows[12].append(str(result["failed"]))
+        rows[9].append(spread(numbers["letters"]))
+        there = [check for check in result["checks"] if check[2] < 0.05]
+        rows[10].append(f"{len(there)} of {len(result['checks'])}")
+        rows[11].append(f"{result['idle_cpu'] - base['idle_cpu']:+.2f} ({result['idle_cpu']:.2f} with, {base['idle_cpu']:.2f} without)")
+        rows[12].append(f"{result['memory']['pss'] - base['memory']['pss']:+.0f} ({result['memory']['pss']:.0f} with, {base['memory']['pss']:.0f} without)")
+        rows[13].append(str(result["failed"]))
         result.update(numbers)
     names = ["1. Meta released to first frame drawn (ms)", "1. Meta released to first frame on screen (ms)",
              "1. Meta released to dock visible in a screenshot (ms)",
              "1. Meta released to workspace moving in a screenshot (ms)", "2. Meta released to the finished picture on screen (ms)",
              "2. Meta released to the last frame drawn (ms)",
              "3. Time between frames while opening (ms)", "3. Time KWin spends drawing one frame (ms)",
-             "3. Dropped frames per opening (60 Hz)", "4. Letter typed to results visible (ms)",
+             "3. Dropped frames per opening (60 Hz)", "4. Letter pressed to the next frame on screen (ms)",
+             "4. Results complete in one screenshot right after the letter",
              "5. Idle CPU added (% of one core)", "5. Memory added (MB)", "Runs that did not work"]
     for name, row in zip(names, rows):
         lines.append(f"| {name} | " + " | ".join(row) + " |")

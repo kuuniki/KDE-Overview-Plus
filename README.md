@@ -89,12 +89,16 @@ same machine:
 
 | | KDE Overview | GNOME Shell 51.2, no animations |
 | --- | --- | --- |
-| Meta to the first picture on screen | **38 ms** | 67 ms |
-| Meta to the final picture | 110 ms | **81 ms** |
-| Letter typed to results | 56 ms | **30 ms** |
+| Meta to the first picture | **38 ms** | 74 ms |
+| Meta to live windows (last frame drawn) | 119 ms | **96 ms** |
+| Letter pressed to results | **38 ms** | 196 ms |
 
-The first picture is the whole Overview, as it was when a window last moved. The live windows replace it a moment later.
-There are no numbers for a real graphics card yet.
+- **First picture:** the whole Overview in both. KDE Overview shows a picture it saved when a window last moved.
+- **Live windows:** the real windows then replace that saved picture. Something that changed inside a window since then
+  only shows from this moment. GNOME draws live windows from the start, and its last frame looks like its first.
+- **Results:** GNOME waits 150 ms after a letter before it searches, and shows "Searching…" meanwhile.
+
+GNOME turns its animations off when there is no graphics card. There are no numbers for a real graphics card yet.
 
 The price is memory: KWin uses about 370 MB more.
 The full tables are in [docs/bench](docs/bench).
