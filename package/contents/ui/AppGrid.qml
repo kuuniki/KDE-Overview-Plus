@@ -86,6 +86,7 @@ Item {
                 x: onPage * root.width + root.metrics.x + (slot % root.columns) * root.metrics.stepX
                 y: root.metrics.y + Math.floor(slot / root.columns) * root.metrics.stepY
                 visible: Math.abs(onPage - strip.offset) < 1
+                needed: root.visible && Math.abs(onPage - root.page) <= 1
                 onClicked: newWindow => root.ov.openApp(modelData, newWindow)
             }
         }

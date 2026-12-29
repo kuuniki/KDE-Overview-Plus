@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
-import org.kde.kirigami as Kirigami
 
 // An app with its name, for the app grid and the search page
 Item {
@@ -11,6 +10,8 @@ Item {
     property var app: null
     property int iconSize: 96
     property bool selected: false
+    // It can be seen, or is about to be
+    property bool needed: true
     readonly property var theme: ov.theme
     signal clicked(bool newWindow)
 
@@ -29,13 +30,15 @@ Item {
         }
     }
 
-    Kirigami.Icon {
+    AppIcon {
+        ov: root.ov
+        view: root.view
+        needed: root.needed
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
         width: root.iconSize
         height: root.iconSize
-        roundToIconSize: false
-        source: root.app ? root.app.icon : ""
+        icon: root.app ? root.app.icon : null
         opacity: root.ov.isDragged(root.app) ? 0.4 : 1
     }
 

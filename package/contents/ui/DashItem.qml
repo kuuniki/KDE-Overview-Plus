@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
-import org.kde.kirigami as Kirigami
 
 // One icon in the dash
 Item {
     id: root
 
     required property var ov
+    required property var view
     required property real iconSize
     property string label: ""
     property var icon: null
@@ -38,12 +38,14 @@ Item {
         }
     }
 
-    Kirigami.Icon {
+    AppIcon {
+        ov: root.ov
+        view: root.view
+        needed: root.view.primary
         anchors.centerIn: parent
         width: root.iconSize
         height: root.iconSize
-        roundToIconSize: false
-        source: root.icon
+        icon: root.icon
         visible: root.icon !== null && !root.ov.asleep
     }
 

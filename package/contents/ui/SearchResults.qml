@@ -376,7 +376,7 @@ Item {
                             width: 24
                             height: 24
                             anchors.verticalCenter: parent.verticalCenter
-                            source: root.groupIcon((card.group?.name ?? ""))
+                            source: root.active || root.priming ? root.groupIcon((card.group?.name ?? "")) : null
                         }
                         Text {
                             width: 130
@@ -416,7 +416,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 24
                                     height: 24
-                                    source: row.modelData?.icon ?? ""
+                                    source: root.active || root.priming ? row.modelData?.icon ?? null : null
                                 }
                                 Text {
                                     id: title

@@ -335,6 +335,8 @@ FocusScope {
         }
         function onCurrentDesktopChanged() {
             root.desktopTick++;
+            // The workspaces slide, so the picture of how they were must not stay behind them.
+            linger.stop();
             root.selectedWindow = null;
         }
     }
@@ -419,6 +421,12 @@ FocusScope {
     Timer {
         id: linger
         interval: 150
+    }
+    Connections {
+        target: root.ov.waiting.length > 0 ? root.cover.holderWindow : null
+        function onAfterRendering() {
+            root.ov.drew(root.screen.name);
+        }
     }
     Connections {
         target: root.ov
@@ -543,14 +551,14 @@ FocusScope {
         ov: root.ov
         view: root
         active: root.primary && root.ov.searching
-        priming: root.primary && root.ov.priming && root.ov.pictured && !root.ov.searching
-        // Behind the picture while it is only drawn for the graphics driver's sake
+        priming: root.primary && root.ov.priming && !root.ov.searching
+        // Behind everything, and as good as see-through, while it is only drawn for the graphics driver's sake
         z: priming ? -2 : 0
         x: (root.width - width) / 2
         y: root.topInset + root.searchHeight + root.spacing
         width: Math.min(1044, root.width - 48)
         height: root.space - root.searchHeight - root.dashHeight - 2 * root.spacing
-        opacity: priming ? 1 : active ? root.ov.mix(0, 1, 1) : 0
+        opacity: priming ? 0.002 : active ? root.ov.mix(0, 1, 1) : 0
         visible: opacity > 0
     }
 
@@ -619,7 +627,7 @@ FocusScope {
         width: 64
         height: 64
         roundToIconSize: false
-        source: root.ov.dragApp ? root.ov.dragApp.icon : ""
+        source: root.ov.dragApp ? root.ov.dragApp.icon : null
         visible: root.ov.dragApp !== null
         x: root.ov.dragPos.x - root.screen.geometry.x - 32
         y: root.ov.dragPos.y - root.screen.geometry.y - 32

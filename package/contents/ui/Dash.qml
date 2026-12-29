@@ -93,6 +93,7 @@ Item {
                     required property var modelData
                     required property int index
                     ov: root.ov
+                    view: root.view
                     iconSize: root.iconSize
                     label: modelData.name
                     icon: modelData.icon
@@ -125,6 +126,7 @@ Item {
                     id: runningItem
                     required property var modelData
                     ov: root.ov
+                    view: root.view
                     iconSize: root.iconSize
                     label: modelData.name
                     icon: modelData.icon
@@ -141,6 +143,7 @@ Item {
             DashItem {
                 id: showApps
                 ov: root.ov
+                view: root.view
                 iconSize: root.iconSize
                 label: root.dropUnpins ? "Unpin" : "Show Apps"
                 checked: root.ov.to === 2 || root.dropUnpins

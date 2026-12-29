@@ -3,19 +3,18 @@ import QtQuick
 import org.kde.kwin as KWin
 import org.kde.kirigami as Kirigami
 
-// A finished picture of each screen's overview is kept ready, so that Meta shows the overview at once.
+// What is kept ready for the moment Meta is released.
 //
-// It waits in a window far outside the screens. On Meta that window is only moved into place, which needs no drawing,
-// so the whole overview is on screen with the next frame. The overview itself then opens behind it. In its first frame
-// it draws nothing but the same picture, and the windows that have changed since it was made. Everything else follows a
-// moment later, or as soon as the pointer moves or something is typed.
+// The dock and the search field wait in small windows of their own, far outside the screens. On Meta they are only moved
+// into place, which needs no drawing, so they are on screen with the next frame.
 //
-// Without a graphics card, showing a window as large as the screen takes almost as long as the overview itself. There
-// that window is left out, and the overview shows the picture in one single frame.
+// Without a graphics card, a finished picture of each screen's overview is kept as well. The overview opens as that
+// picture, in one single frame, with the windows on top that have changed since it was made. Everything else follows a
+// moment later, or as soon as the pointer moves or something is typed. The picture is made again, out of sight, whenever
+// the windows or workspaces have changed.
 //
-// As long as there is no picture, the dock and the search field go first, in small windows of their own.
-//
-// The picture is made again, out of sight, whenever the windows or workspaces have changed.
+// A graphics card draws the live overview about as fast as the picture. There it opens live from the first frame, because
+// changing from a picture to the real windows can be seen.
 Item {
     id: root
 
@@ -25,16 +24,13 @@ Item {
     readonly property int flags: Qt.FramelessWindowHint | Qt.BypassWindowManagerHint | Qt.WindowDoesNotAcceptFocus
         | Qt.WindowTransparentForInput | Qt.WindowStaysOnTopHint
     readonly property var view: ov.primaryView
-    // An icon that is loaded ahead: {source, large}
+    // An icon that is loaded ahead: {source, pixels, key}
     property var icon: null
+    // Its picture is being taken. Until then the next one has to wait.
+    property bool taking: false
     property bool shown: false
-    // Only the dock and the search field are wanted, because the overview opens on something else than the windows
-    property bool bare: false
-    // KWin draws with the processor. Then showing the window with the finished picture takes almost as long as the
-    // overview itself and would only delay it, so the overview opens at once.
+    // KWin draws with the processor.
     readonly property bool software: /OpenGL renderer string:.*(llvmpipe|softpipe|swrast)/.test(KWin.Workspace.supportInformation())
-    // The finished picture is shown, not only the dock and the search field
-    readonly property bool pictured: fresh && !bare
     // KWin has finished starting
     property bool ready: false
     // The picture shows the windows where they are now
@@ -68,7 +64,7 @@ Item {
     property bool slow: false
     property var pictures: ({})
 
-    // Shows the dock and the search field. False if they are not ready.
+    // Shows the dock and the search field. False if they are not ready or not needed.
     function show() {
         if (busy) {
             release();
@@ -78,8 +74,8 @@ Item {
         if (!ready || !ov.instant || !view) {
             return false;
         }
-        bare = ov.wanted !== 1;
-        if (software && pictured) {
+        if (ov.pictureReady) {
+            // The picture has them already.
             return false;
         }
         shown = true;
@@ -165,7 +161,7 @@ Item {
     }
 
     function refresh() {
-        if (!ready || !ov.instant || ov.visible || ov.starting || busy) {
+        if (!software || !ready || !ov.instant || ov.visible || ov.starting || busy) {
             return;
         }
         busy = true;
@@ -263,7 +259,7 @@ Item {
             flags: root.flags
             onClosing: close => close.accepted = false
             color: root.step % 2 ? "#01000000" : "#02000000"
-            visible: root.ready && root.ov.instant
+            visible: root.ready
             x: root.busy && root.ov.primaryView ? root.ov.primaryView.screen.geometry.x : -30000
             y: root.ov.primaryView ? root.ov.primaryView.screen.geometry.y : 0
             width: 1
@@ -271,22 +267,29 @@ Item {
             // The icons that are loaded ahead (Warm.qml). They lie outside this window's one pixel, and in this
             // window because a window of their own would count as a change and have the picture redrawn.
             // They have the colours of the search page.
+            // With "key", the picture of the icon is kept (Icons.qml).
             Kirigami.Icon {
+                id: drawn
+                readonly property real size: root.icon === null ? 24 : root.icon.pixels / Screen.devicePixelRatio
                 x: 8
-                width: 96
-                height: 96
+                width: size
+                height: size
                 roundToIconSize: false
                 Kirigami.Theme.inherit: false
                 Kirigami.Theme.textColor: root.ov.theme.fg
-                source: root.icon !== null && root.icon.large ? root.icon.source : ""
+                source: root.icon !== null ? root.icon.source : null
             }
-            Kirigami.Icon {
-                x: 8
-                width: 24
-                height: 24
-                Kirigami.Theme.inherit: false
-                Kirigami.Theme.textColor: root.ov.theme.fg
-                source: root.icon !== null && !root.icon.large ? root.icon.source : ""
+            Connections {
+                target: root
+                function onIconChanged() {
+                    const icon = root.icon;
+                    if (icon !== null && icon.key) {
+                        root.taking = drawn.grabToImage(result => {
+                            root.taking = false;
+                            root.ov.icons.keep(icon.key, result);
+                        }, Qt.size(icon.pixels, icon.pixels));
+                    }
+                }
             }
         }
     }
@@ -326,7 +329,7 @@ Item {
         onClosing: close => close.accepted = false
         color: "transparent"
         visible: root.ready && root.ov.instant && root.view !== null
-        x: (root.shown && !root.pictured ? 0 : -30000) + screenAt.x + place.x
+        x: (root.shown ? 0 : -30000) + screenAt.x + place.x
         y: screenAt.y + place.y
         width: Math.max(1, place.width)
         height: Math.max(1, place.height)
@@ -355,7 +358,7 @@ Item {
     }
 
     Instantiator {
-        model: Object.keys(root.ov.views)
+        model: root.software ? Object.keys(root.ov.views) : []
         delegate: Window {
             id: picture
             required property string modelData
@@ -370,19 +373,13 @@ Item {
             onClosing: close => close.accepted = false
             color: "transparent"
             visible: root.ready && root.ov.instant && view !== null
-            x: (view ? view.screen.geometry.x : 0) + (root.shown && root.pictured ? 0 : -30000)
+            x: (view ? view.screen.geometry.x : 0) - 30000
             y: view ? view.screen.geometry.y : 0
-            // Where the picture is never shown this way, the window is only large while the picture is being made.
-            readonly property bool large: view !== null && (root.busy || !root.software)
+            // Only large while the picture is being made
+            readonly property bool large: view !== null && root.busy
             width: large ? view.width : 1
             height: large ? view.height : 1
 
-            Image {
-                anchors.fill: parent
-                cache: false
-                visible: root.fresh && !root.busy
-                source: root.software ? "" : root.ov.pictureOf(picture.modelData)
-            }
             Item {
                 id: holder
                 width: picture.width
@@ -403,7 +400,7 @@ Item {
     }
 
     Instantiator {
-        model: root.ov.windowModel
+        model: root.software ? root.ov.windowModel : []
         delegate: QtObject {
             id: watch
             required property var window

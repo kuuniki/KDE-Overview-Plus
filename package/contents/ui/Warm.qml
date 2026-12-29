@@ -14,16 +14,18 @@ Item {
     id: root
 
     required property var ov
+    required property var quick
     readonly property var results: ov.primaryView?.results ?? null
     readonly property var runner: results?.search ?? null
     readonly property bool free: !ov.visible && !ov.starting && !ov.posing
     property bool begun: false
     readonly property bool done: letter === "" && letters.length === 0 && icons.length === 0 && icon === null
+        && ov.icons.wanted.length === 0
     property var letters: "abcdefghijklmnopqrstuvwxyz".split("")
     // The letter that is being searched for, and since when
     property string letter: ""
     property double asked: 0
-    // [{source, large}], the icons that are still to be drawn, and the one being drawn
+    // [{source, pixels}], the icons of results that are still to be drawn, and the icon being drawn
     property var icons: []
     property var icon: null
     property var seen: ({})
@@ -31,24 +33,18 @@ Item {
     // Icons wait until then.
     property double resume: 0
 
-    function add(source, large, name) {
+    function add(source, name) {
         if (source && !seen[name]) {
             seen[name] = true;
-            icons = icons.concat([{source: source, large: large}]);
-        }
-    }
-
-    function addApps() {
-        for (const app of ov.apps.all) {
-            add(app.icon, true, app.id);
+            icons = icons.concat([{source: source, pixels: 24}]);
         }
     }
 
     function finishLetter() {
         for (const group of runner.groups) {
-            add(results.groupIcon(group.name), false, group.name);
+            add(results.groupIcon(group.name), group.name);
             for (const item of group.items) {
-                add(item.icon, false, group.name + "/" + item.title);
+                add(item.icon, group.name + "/" + item.title);
             }
         }
         letter = "";
@@ -68,6 +64,9 @@ Item {
 
     function step() {
         const now = Date.now();
+        if (quick.taking && now - lastStep < 2000) {
+            return;
+        }
         if (lastStep > 0 && now - lastStep > 150) {
             // The icon before took long, so the disk is slow or busy.
             resume = now + 1000;
@@ -87,9 +86,14 @@ Item {
                 runner.text = "";
             }
         }
-        if (letters.length < 25 && now >= resume) {
+        // Those of the apps come first: every opening is faster with them.
+        if (ov.icons.wanted.length > 0 && now >= resume) {
+            icon = ov.icons.next();
+        } else if (letters.length < 25 && now >= resume) {
             icon = icons.length > 0 ? icons[0] : null;
             icons = icons.slice(1);
+        } else {
+            icon = null;
         }
     }
 
@@ -105,16 +109,8 @@ Item {
         interval: 3000
         running: true
         onTriggered: {
-            root.addApps();
             root.begun = true;
-        }
-    }
-
-    // Newly installed apps
-    Connections {
-        target: root.begun ? root.ov.apps : null
-        function onAllChanged() {
-            root.addApps();
+            root.ov.icons.begun = true;
         }
     }
 }

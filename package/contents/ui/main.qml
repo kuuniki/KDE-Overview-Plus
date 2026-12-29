@@ -17,11 +17,13 @@ KWin.SceneEffect {
     readonly property bool moving: valueAnimation.running
     readonly property real iconVisibility: from === 1 || to === 1 ? 1 - Math.min(1, Math.abs(1 - value)) : 0
 
-    readonly property int duration: Math.round(Kirigami.Units.longDuration / 200 * configuration.AnimationMs)
-    readonly property int sideDuration: Math.round(Kirigami.Units.longDuration * 1.25)
+    // Off when animations are off in all of KDE
+    readonly property bool animated: Kirigami.Units.longDuration > 0
+    readonly property int duration: animated ? configuration.AnimationMs : 0
+    readonly property int sideDuration: animated ? 250 : 0
     readonly property int shortDuration: Kirigami.Units.longDuration
 
-    // The dock, the search field and a finished picture of the overview are kept ready, see Instant.qml.
+    // The dock, the search field and sometimes a finished picture of the overview are kept ready, see Instant.qml.
     readonly property bool instant: configuration.InstantDock
     // This opening starts in its final state instead of animating towards it.
     property bool jump: false
@@ -34,7 +36,7 @@ KWin.SceneEffect {
     // Until then, not even the hidden items are there, only the item with the picture (see ScreenView.qml). A window
     // that has changed since the picture was made needs them right away.
     property bool covering: false
-    // At that moment the search page is drawn once behind the picture as well, so that the graphics driver has set
+    // At that moment the search page is drawn once, unseen, so that the graphics driver has set
     // up everything the page needs before the first letter is typed.
     property bool priming: false
     // The picture is being made: the overview is laid out in a window that is not on any screen.
@@ -43,10 +45,13 @@ KWin.SceneEffect {
     // KWin has really started the overview. "visible" is only the wish for it.
     property bool running: false
     property int wanted: 1
+    // There is a picture to open with
+    readonly property bool pictureReady: wanted === 1 && quick.fresh && !quick.backgroundMarked
+        && Object.values(views).every(view => view.hasPicture)
 
-    // On a computer that needs longer for one picture than the whole animation lasts, animating only delays
-    // the result, so the overview opens in one step there. It finds this out by timing its own first picture.
-    property bool plain: false
+    // Without a graphics card an animation would only have a few steps and delay the result, so the overview opens and
+    // closes in one step there.
+    readonly property bool plain: quick.software
     property double startedAt: 0
     // How long this computer needed for the first picture the last time
     property double firstPicture: 0
@@ -90,6 +95,7 @@ KWin.SceneEffect {
 
     readonly property KWin.WindowModel windowModel: KWin.WindowModel {}
     readonly property Apps apps: Apps { settings: ov.settings }
+    readonly property Icons icons: Icons { ov: ov }
     readonly property Settings settings: Settings {
         id: settings
         location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/kde-overviewrc"
@@ -116,6 +122,8 @@ KWin.SceneEffect {
 
     function animateTo(target, curve) {
         valueAnimation.stop();
+        waiting = [];
+        waitTimer.stop();
         if (target !== 1) {
             pictured = false;
         }
@@ -169,6 +177,7 @@ KWin.SceneEffect {
         if (!visible) {
             // The dock goes first. Everything else is worked out while KWin shows it.
             wanted = target;
+            choosePrimary();
             if (quick.show()) {
                 startTimer.start();
                 return;
@@ -177,14 +186,13 @@ KWin.SceneEffect {
             return;
         }
         if (to !== target) {
-            animateTo(target, value < 0.1 ? Easing.OutSine : Easing.OutQuad);
+            animateTo(target, Easing.OutQuad);
         }
     }
 
     function prepare(target) {
         searchText = "";
-        // The very first frame already shows the first step of the animation.
-        value = duration > 0 && !plain && !jump ? 0.06 : target;
+        value = duration > 0 && !plain && !jump ? 0 : target;
         startedAt = Date.now();
         timing = true;
         for (const name in views) {
@@ -219,7 +227,7 @@ KWin.SceneEffect {
     }
 
     function start() {
-        pictured = wanted === 1 && quick.fresh && !quick.backgroundMarked && Object.values(views).every(view => view.hasPicture);
+        pictured = pictureReady;
         awake = false;
         covering = pictured && Object.keys(quick.marked).length === 0;
         jump = pictured;
@@ -228,9 +236,26 @@ KWin.SceneEffect {
             return;
         }
         if (to !== wanted) {
-            animateTo(wanted, Easing.OutSine);
+            animateTo(wanted, Easing.OutQuad);
+        }
+        if (moving) {
+            // The first frame takes the longest. The animation waits for it, or it would begin with a leap.
+            waiting = Object.keys(views);
+            valueAnimation.pause();
+            waitTimer.interval = 250;
+            waitTimer.restart();
         }
         jump = false;
+    }
+
+    // The screens that have not drawn their first frame yet
+    property var waiting: []
+    function drew(name) {
+        waiting = waiting.filter(other => other !== name);
+        if (waiting.length === 0) {
+            waitTimer.interval = 1;
+            waitTimer.restart();
+        }
     }
 
     function backgroundOf(name) {
@@ -265,7 +290,7 @@ KWin.SceneEffect {
         uncover();
         if (!awake) {
             awake = true;
-            priming = pictured && !searching;
+            priming = to === 1 && !searching;
         }
     }
 
@@ -409,8 +434,6 @@ KWin.SceneEffect {
     function syncScreens() {
         const known = {};
         const screens = KWin.Workspace.screens;
-        const order = KWin.Workspace.screenOrder;
-        const primary = order.length > 0 ? order[0] : screens[0];
         for (const screen of screens) {
             let view = views[screen.name];
             if (view && view.screen !== screen) {
@@ -418,7 +441,6 @@ KWin.SceneEffect {
                 view = null;
             }
             known[screen.name] = view || screenComponent.createObject(shelf, {screen: screen, ov: ov});
-            known[screen.name].primary = screen === primary;
         }
         for (const name in views) {
             if (!known[name]) {
@@ -427,10 +449,25 @@ KWin.SceneEffect {
         }
         views = known;
         const before = primaryView;
-        primaryView = primary ? known[primary.name] : null;
+        choosePrimary();
         if (running && primaryView && primaryView !== before) {
             primaryView.takeFocus();
         }
+    }
+
+    // The dock, the search field and the workspaces are on the screen that is in use when the overview opens. While it
+    // is open they stay where they are.
+    function choosePrimary() {
+        const screens = KWin.Workspace.screens;
+        let chosen = KWin.Workspace.activeScreen ?? screens[0];
+        if (running && primaryView && screens.includes(primaryView.screen)) {
+            chosen = primaryView.screen;
+        }
+        const view = chosen ? views[chosen.name] ?? null : null;
+        for (const name in views) {
+            views[name].primary = views[name] === view;
+        }
+        primaryView = view;
     }
 
     function attach(holder, screen) {
@@ -461,6 +498,8 @@ KWin.SceneEffect {
     onDeactivated: {
         running = false;
         wakeTimer.stop();
+        waitTimer.stop();
+        waiting = [];
         priming = false;
         covering = false;
         // Take the items back before KWin throws the view away.
@@ -501,6 +540,7 @@ KWin.SceneEffect {
     Warm {
         id: warm
         ov: ov
+        quick: quick
     }
 
     // KWin gets this long to show the dock before the work of building the full picture begins.
@@ -513,9 +553,19 @@ KWin.SceneEffect {
         id: wakeTimer
         interval: 250
         onTriggered: {
-            if (ov.running) {
+            if (ov.moving) {
+                restart();
+            } else if (ov.running) {
                 ov.wake();
             }
+        }
+    }
+    // Right after the last screen has drawn, or later for a screen that is switched off
+    Timer {
+        id: waitTimer
+        onTriggered: {
+            ov.waiting = [];
+            valueAnimation.resume();
         }
     }
     Timer {
@@ -537,11 +587,6 @@ KWin.SceneEffect {
             ov.timing = false;
             wakeTimer.start();
             ov.firstPicture = Date.now() - ov.startedAt;
-            if (ov.firstPicture > ov.configuration.AnimationMs) {
-                ov.plain = true;
-            } else if (ov.firstPicture < ov.configuration.AnimationMs / 2) {
-                ov.plain = false;
-            }
         }
     }
 
@@ -557,8 +602,11 @@ KWin.SceneEffect {
         function onScreensChanged() {
             Qt.callLater(ov.syncScreens);
         }
-        function onScreenOrderChanged() {
-            Qt.callLater(ov.syncScreens);
+        // Mostly the screen is known before Meta is pressed, so that opening has less to do.
+        function onWindowActivated() {
+            if (!ov.visible && !ov.starting) {
+                Qt.callLater(ov.choosePrimary);
+            }
         }
     }
 
