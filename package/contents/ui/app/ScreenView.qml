@@ -26,6 +26,7 @@ FocusScope {
     // A KDE panel at the top stays visible, like GNOME's top bar.
     property real topInset: 0
     property bool panel: false
+    property var panels: ({})
     readonly property real space: height - topInset
     readonly property int spacing: Math.round(space * 0.02)
     readonly property real searchHeight: 55
@@ -135,7 +136,7 @@ FocusScope {
         selectedApp = -1;
         ov.desktops.update();
         updateInset();
-        panel = hasPanel();
+        updatePanels();
         updateWallpaper();
         appGrid.page = 0;
         for (let i = 0; i < cards.count; i++) {
@@ -143,10 +144,39 @@ FocusScope {
         }
     }
 
-    // A panel of KDE that can be seen now, but not while the overview is open
+    // The panels of KDE on this screen that can be seen on the desktop: not those that are hidden, or behind a window, such
+    // as one in full screen.
+    function visiblePanels() {
+        const found = {};
+        const windows = KWin.Workspace.stackingOrder;
+        for (let i = 0; i < windows.length; i++) {
+            const panel = windows[i];
+            if (panel.dock && !panel.hidden && panel.output === screen
+                    && !windows.slice(i + 1).some(w => covers(w, panel))) {
+                found[String(panel.internalId)] = true;
+            }
+        }
+        return found;
+    }
+
+    function covers(window, panel) {
+        return (window.normalWindow || window.dialog || window.fullScreen) && !window.minimized && !window.hidden
+            && (window.desktops.length === 0 || window.desktops.includes(currentDesktop))
+            && (window.activities.length === 0 || window.activities.includes(KWin.Workspace.currentActivity))
+            && window.x < panel.x + panel.width && window.x + window.width > panel.x
+            && window.y < panel.y + panel.height && window.y + window.height > panel.y;
+    }
+
+    // One that is not at the top
     function hasPanel() {
-        return KWin.Workspace.stackingOrder.some(w => w.dock && !w.hidden && w.output === screen
-            && w.y - screen.geometry.y >= topInset);
+        const visible = visiblePanels();
+        return KWin.Workspace.stackingOrder.some(w => visible[String(w.internalId)] && w.y - screen.geometry.y >= topInset);
+    }
+
+    // Before opening, and again before closing, because the windows can have changed in between
+    function updatePanels() {
+        panels = visiblePanels();
+        panel = hasPanel();
     }
 
     function updateInset() {
@@ -588,7 +618,7 @@ FocusScope {
             y: window.y - root.screen.geometry.y
             width: window.width
             height: window.height
-            visible: !window.hidden && (stays || root.ov.to === 0)
+            visible: !window.hidden && (stays || root.ov.to === 0 && root.panels[String(window.internalId)] === true)
         }
     }
 
@@ -611,9 +641,9 @@ FocusScope {
         maxWidth: root.width - 12
         maxHeight: Math.round(root.space * 0.16)
         x: Math.round((root.width - width) / 2)
-        y: root.height - height + (root.ov.instant ? 0 : root.ov.mix(height, 0, 0))
+        y: root.height - height + (root.ov.instant && root.ov.to !== 0 ? 0 : root.ov.mix(height, 0, 0))
         opacity: root.ov.asleep || root.panel && root.ov.to === 0 ? 0
-            : root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1)
+            : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
     }
 
     AppMenu {

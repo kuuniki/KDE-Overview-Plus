@@ -132,6 +132,11 @@ Parts {
         if (target !== 1) {
             pictured = false;
         }
+        if (target === 0) {
+            for (const name in views) {
+                views[name].updatePanels();
+            }
+        }
         if (plain || jump || duration === 0) {
             direct = true;
             from = target;
