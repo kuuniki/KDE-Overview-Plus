@@ -4,6 +4,8 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
     <kcfgfile name=""/>
     <group name="">
+        <!-- Where the files of this version are. Not a setting: written when it is installed. -->
+        <entry name="Folder" type="String"><default>app</default></entry>
         <entry name="AnimationMs" type="Int"><default>150</default></entry>
         <entry name="HotCorner" type="Bool"><default>true</default></entry>
         <entry name="ExtraWorkspace" type="Bool"><default>true</default></entry>

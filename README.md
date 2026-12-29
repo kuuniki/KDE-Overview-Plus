@@ -103,7 +103,7 @@ It looks for updates every day, a few minutes after login, and when KDE is updat
 
 - **Tested first.** Each new version is opened in a hidden test copy of your KDE. If that fails, you keep the one you have.
 - **Out of your way.** If a KDE update breaks the Overview, Meta opens the KDE menu again until a fix is out.
-- **No interruptions.** New versions start the next time you log in.
+- **No interruptions.** New versions start by themselves while the Overview is closed, without logging out.
 
 Updates come straight from the main branch of this repository, so installing it means trusting whoever can change it.
 

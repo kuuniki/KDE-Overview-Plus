@@ -392,7 +392,7 @@ FocusScope {
             visible: (root.ov.pictured || linger.running) && !(root.ov.searching && root.primary)
             blending: false
             property var source: pictureData
-            fragmentShader: Qt.resolvedUrl("../shaders/opaque.frag.qsb")
+            fragmentShader: Qt.resolvedUrl("shaders/opaque.frag.qsb")
         }
 
         MouseArea {

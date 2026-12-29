@@ -14,7 +14,7 @@ Item {
 
     component Piece: Image {
         required property string name
-        source: "../images/frame-" + name + ".png"
+        source: "images/frame-" + name + ".png"
         asynchronous: false
     }
 

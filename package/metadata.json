@@ -6,10 +6,10 @@
         "Description": "GNOME-style Overview: press Meta to see windows, workspaces, apps and search",
         "EnabledByDefault": false,
         "Icon": "view-app-grid-symbolic",
-        "Id": "kde-overview",
+        "Id": "kdeoverview",
         "License": "GPL-2.0-or-later",
         "Name": "KDE Overview",
-        "Version": "1.1.0"
+        "Version": "1.2.0"
     },
     "X-KDE-ConfigModule": "kcm_kwin4_genericscripted",
     "X-KDE-Ordering": 70,

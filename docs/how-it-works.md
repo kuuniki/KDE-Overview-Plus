@@ -5,7 +5,7 @@ when KDE is updated. The C files in `tests/` are only used for testing and are n
 
 ## Opening
 
-Everything is built once, when KWin starts, and kept in memory (`main.qml`). Icons are drawn once and kept as finished
+Everything is built once, when KWin starts, and kept in memory (`Overview.qml`). Icons are drawn once and kept as finished
 pictures (`Icons.qml`), because KDE's icon item would read all of them again on every opening.
 
 With a graphics card:
@@ -23,7 +23,7 @@ Without a graphics card an animation would only have a few steps. There it opens
    since the picture was made, that window is shown live on top of it.
 3. Everything else joins after a quarter of a second, or with the first key, click or pointer movement.
 
-KWin runs one full-screen effect at a time and says nothing when it refuses to start another. So `main.qml`, `appear()`,
+KWin runs one full-screen effect at a time and says nothing when it refuses to start another. So `Overview.qml`, `appear()`,
 checks that the Overview really started, puts the picture away if not, and tries again for half a second.
 
 ## Searching
@@ -52,7 +52,12 @@ threads in KWin. The plugins offer no way around that from QML.
 1. downloads the newest version with `git pull --ff-only`, without ever asking for a password,
 2. compares a fingerprint of the Overview, KWin and the libraries KWin uses with the last one that was tested,
 3. if it changed, opens the Overview in a KWin without a screen, with settings of its own,
-4. installs the new version only if that worked.
+4. installs the new version only if that worked, and loads it into the running KWin once the Overview is closed. If it
+   does not load there, the version before comes back.
+
+KWin keeps every QML file it has read until logout. So each version is installed in a folder with a name of its own, and
+`main.qml` is only a small, unchanging file that finds this folder in `config/main.xml`. If KWin itself was updated since
+login, the new version waits for the next login.
 
 A version that stops or hangs KWin counts as broken. If KWin does not start without a screen even without the Overview,
 nothing can be tested, and the new version is installed.

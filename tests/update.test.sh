@@ -3,8 +3,8 @@
 # Tests installing, updating and removing in a KWin without a screen, with its own empty home folder.
 # Nothing on this computer is changed. Without a graphics card, set LD_PRELOAD to the built tests/no-gpu.c.
 #
-#   tests/update.test.sh                 every test, about three minutes
-#   tests/update.test.sh stops full      only these: script stops hangs full keys settings remove
+#   tests/update.test.sh                 every test, about five minutes
+#   tests/update.test.sh stops full      only these: keys script full live settings stops hangs remove
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -29,7 +29,8 @@ program() { cat > "$HOME/bin/$1"; chmod +x "$HOME/bin/$1"; }
 # A version with this file in it stops KWin.
 program kwin_wayland <<END
 #!/bin/bash
-[[ "\$*" == *wayland-check* && -e \$XDG_DATA_HOME/kwin/effects/kde-overview/stop ]] && exit 1
+[[ "\$*" == *wayland-check* && -e $HOME/untested ]] && exit 1
+[[ "\$*" == *wayland-check* && -e \$XDG_DATA_HOME/kwin/effects/kdeoverview/stop ]] && exit 1
 exec "$real_kwin" "\$@"
 END
 program cp <<END
@@ -62,7 +63,7 @@ git -C "$work" commit -qm start
 installed=$HOME/.local/share/kde-overview
 git clone -q "$work" "$installed"
 overview=$installed/kde-overview
-effect=$HOME/.local/share/kwin/effects/kde-overview
+effect=$HOME/.local/share/kwin/effects/kdeoverview
 state=$HOME/.local/state/kde-overview
 
 kwin_wayland --virtual --width 1280 --height 720 --no-lockscreen --socket wayland-test > "$HOME/kwin.log" 2>&1 &
@@ -81,14 +82,16 @@ not() { ! "$@"; }
 publish() { git -C "$work" add -A; git -C "$work" commit -qm "$1"; }
 take_back() { git -C "$work" revert --no-edit HEAD >/dev/null; }
 update() { rm -f "$HOME/notes"; "$overview" update --quiet > "$HOME/update.log" 2>&1; }
-files() { (cd "$1" && find . -type f -exec sha256sum {} + | sort | sha256sum); }
+# Without the name of the folder, which is different for every version
+files() { (cd "$1" && find . -type f ! -name main.xml -exec sha256sum {} + | sed -E 's|/app-[0-9a-f]+/|/app/|' | sort | sha256sum); }
 same() { [ "$(files "$1")" = "$(files "$2")" ]; }
 noted() { grep -q "$1" "$HOME/notes" 2>/dev/null; }
-loaded() { [ "$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s kde-overview)" = "b true" ]; }
+loaded() { [ "$(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s kdeoverview)" = "b true" ]; }
+works() { [[ $(busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects supportInformation s kdeoverview) == *"works: true"* ]]; }
 global() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"; }
 meta() { global globalShortcutsByKey '(ai)(i)' 4 16777250 0 0 0 0; }
 meta_is() { [[ $(meta) == *"\"$1\""* ]]; }
-set_plugin() { kwriteconfig6 --file kwinrc --group Plugins --key kde-overviewEnabled "$1"; }
+set_plugin() { kwriteconfig6 --file kwinrc --group Plugins --key kdeoverviewEnabled "$1"; }
 
 for _ in {1..80}; do
     busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s overview >/dev/null 2>&1 && break
@@ -167,6 +170,27 @@ full_test() {
     ok "tries again, and then it arrives" same "$effect" "$work/package"
 }
 
+live_test() {
+    local before
+    sed -i 's|Component.onCompleted: syncScreens()|Component.onCompleted: { syncScreens(); console.warn("the next version"); }|' "$work/package/contents/ui/app/Overview.qml"
+    publish "says something"
+    update
+    ok "a new version runs without a new login" grep -q "the next version" "$HOME/kwin.log"
+    ok "it has Meta" meta_is "KDE Overview"
+    before=$(files "$effect")
+    # KWin cannot be tested here, so the mistake is only found when it is loaded.
+    touch "$HOME/untested"
+    echo "}" >> "$work/package/contents/ui/app/Overview.qml"
+    publish "does not load"
+    update
+    ok "a version that does not load is replaced by the one before" [ "$(files "$effect")" = "$before" ]
+    ok "that one runs" works
+    ok "with Meta" meta_is "KDE Overview"
+    ok "nothing is left behind" not ls "$HOME"/.local/share/kwin/kde-overview.* 2>/dev/null
+    rm "$HOME/untested"
+    take_back
+}
+
 settings_test() {
     set_plugin false
     update
@@ -192,6 +216,6 @@ remove_test() {
     ok "an update that comes later installs nothing" not ls "$effect" 2>/dev/null
 }
 
-[ $# -gt 0 ] || set -- keys script full settings stops hangs remove
+[ $# -gt 0 ] || set -- keys script full live settings stops hangs remove
 for name; do "${name}_test"; done
 [ $failed -eq 0 ] || { echo "Some tests failed."; exit 1; }

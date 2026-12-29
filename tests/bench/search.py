@@ -25,9 +25,9 @@ def outer(folder):
         os.makedirs(f"{base}/{name}")
     os.chmod(f"{base}/run", 0o700)
     package = os.path.join(os.path.abspath(folder), "package")
-    shutil.copytree(package, f"{base}/data/kwin/effects/kde-overview")
+    shutil.copytree(package, f"{base}/data/kwin/effects/kdeoverview")
     with open(f"{base}/config/kwinrc", "w") as f:
-        f.write("[Plugins]\nkde-overviewEnabled=true\n")
+        f.write("[Plugins]\nkdeoverviewEnabled=true\n")
     subprocess.run(["bash", f"{REPO}/tests/build-tools.sh", f"{base}/tools"], check=True)
     subprocess.run(["gcc", "-shared", "-fPIC", "-O1", "-o", f"{base}/tools/no-gpu.so", f"{REPO}/tests/no-gpu.c", "-ldl"],
                    check=True)

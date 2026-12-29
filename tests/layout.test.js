@@ -2,7 +2,7 @@
 // Run: node tests/layout.test.js
 const fs = require("fs");
 const path = require("path");
-const source = fs.readFileSync(path.join(__dirname, "../package/contents/ui/layout.js"), "utf8").replace(".pragma library", "");
+const source = fs.readFileSync(path.join(__dirname, "../package/contents/ui/app/layout.js"), "utf8").replace(".pragma library", "");
 const {place} = new Function(source + "; return {place};")();
 
 const calc = {key: "calc", x: 1100, y: 428, width: 360, height: 616};

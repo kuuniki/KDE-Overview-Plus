@@ -15,7 +15,7 @@ OFFSET = 4       # the shadow sits a little lower
 STRENGTH = 0.35
 BASE = (0x22, 0x22, 0x26)
 SCALE = 4        # drawn larger, then shrunk, for smooth edges
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../package/contents/images")
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../package/contents/ui/app/images")
 
 side = 2 * MARGIN + 6 * RADIUS
 big = side * SCALE

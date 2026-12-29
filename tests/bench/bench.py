@@ -113,7 +113,7 @@ class Session:
         os.environ["QT_QPA_PLATFORM"] = "wayland"
         if self.args.package:
             for _ in range(15):
-                if effect("isEffectLoaded", "kde-overview") == "b true" or effect("loadEffect", "kde-overview") == "b true":
+                if effect("isEffectLoaded", "kdeoverview") == "b true" or effect("loadEffect", "kdeoverview") == "b true":
                     break
                 time.sleep(1)
             else:
@@ -145,7 +145,7 @@ class Session:
         return [(line.split()[0], int(line.split()[2])) for line in out.splitlines()]
 
     def is_open(self):
-        return "kde-overview" in busctl("get-property", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "activeEffects")
+        return "kdeoverview" in busctl("get-property", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "activeEffects")
 
     def capture(self, area=None):
         import dbus
@@ -489,9 +489,9 @@ def main():
             os.makedirs(os.path.join(home, part))
         os.chmod(os.path.join(home, "run"), 0o700)
         if package:
-            shutil.copytree(package, os.path.join(home, "data/kwin/effects/kde-overview"))
+            shutil.copytree(package, os.path.join(home, "data/kwin/effects/kdeoverview"))
             with open(os.path.join(home, "config/kwinrc"), "w") as config:
-                config.write("[Plugins]\nkde-overviewEnabled=true\n")
+                config.write("[Plugins]\nkdeoverviewEnabled=true\n")
         env = {key: value for key, value in os.environ.items() if key not in ("WAYLAND_DISPLAY", "DISPLAY", "WAYLAND_SOCKET")}
         env.update(HOME=home + "/home", XDG_CONFIG_HOME=home + "/config", XDG_DATA_HOME=home + "/data",
                    XDG_CACHE_HOME=home + "/cache", XDG_STATE_HOME=home + "/state", XDG_RUNTIME_DIR=home + "/run",
