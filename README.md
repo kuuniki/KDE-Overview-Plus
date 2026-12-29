@@ -4,142 +4,112 @@
 
 # KDE Overview
 
-**GNOME's Overview for KDE Plasma 6.**<br>
-Press Meta to see your windows, workspaces, apps and search on one screen.
+**GNOME's Overview, on your KDE desktop.**
 
-[Install](#install) · [Shortcuts](#shortcuts) · [Settings](#settings) · [Speed](#speed) · [Help](#help)
+Press the Meta (Windows) key to see all your windows, find anything and open any app.
 
-<img src="docs/demo.webp" alt="Meta opens the Overview with all windows. Typing finds apps, windows and settings. Meta twice shows all apps.">
+[Install](#install) · [How to use it](#how-to-use-it) · [Make it yours](#make-it-yours) · [Questions](#questions) · [Problems](#something-is-wrong)
+
+<img src="docs/demo.webp" alt="The desktop, then all open windows side by side, then search results, then all apps">
 
 </div>
 
-## What you get
+## What it does
 
-- **Every window at a glance**, laid out the way GNOME does it. Drag one to another workspace or screen.
-- **Search that starts as you type:** apps, open windows, settings, files, sums and units.
-- **A dock** that starts with the apps pinned to your taskbar.
-- **Workspaces that grow with you.** There is always an empty one at the end, if you want that.
-- **Nothing to compile or look after.** It updates itself, and steps aside if a KDE update ever breaks it.
+**See all your windows.** They glide into place side by side, so you can click the one you want. Drag a window to move it to
+another workspace or monitor.
 
-| All apps | Search |
-| :---: | :---: |
-| <img src="docs/apps.png" alt="Workspaces on top, all apps below"> | <img src="docs/search.png" alt="Apps, windows, settings and places that match the letter p"> |
+**Find anything.** Just start typing. It finds apps, open windows, settings and files. It also does sums and converts units.
+
+<p><img src="docs/search.png" width="600" alt="Search results: apps on top, then windows, settings and places"></p>
+
+**Open any app.** Your favourites are in the dock at the bottom. Press Meta twice to see all the others.
+
+<p><img src="docs/apps.png" width="600" alt="All apps in a grid, with your workspaces above them"></p>
 
 ## Install
 
-You need Plasma 6 on Wayland and `git`. Paste this into a terminal in KDE. It does not need your password.
+You need KDE Plasma 6 on Wayland, which is what most KDE systems use today, and `git`.
 
-```sh
-rm -rf ~/.local/share/kde-overview; git clone https://github.com/kuuniki/KDE-Overview ~/.local/share/kde-overview && ~/.local/share/kde-overview/kde-overview install
-```
+1. Open a terminal and paste this line. It does not ask for your password.
 
-Then press **Meta**.
+   ```sh
+   rm -rf ~/.local/share/kde-overview; git clone https://github.com/kuuniki/KDE-Overview ~/.local/share/kde-overview && ~/.local/share/kde-overview/kde-overview install
+   ```
 
-Everything else is in the app menu: click **KDE Overview** for its settings, or right-click it to update it, turn it off or
-uninstall it. To repair an install, run the same line again. Your settings stay.
+2. Press **Meta**.
 
-## Shortcuts
+That is all. It keeps itself up to date from then on.
 
-| Press | To |
+## How to use it
+
+| To do this | Do that |
 | --- | --- |
-| <kbd>Meta</kbd>, or the top left corner | Open or close |
-| <kbd>Meta</kbd> twice, or <kbd>Meta</kbd> + <kbd>A</kbd> | Show all apps |
-| Any letter | Search |
-| Arrows, <kbd>Tab</kbd>, <kbd>Enter</kbd> | Pick a window, app or result |
-| Scroll, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> | Change workspace or page |
+| Open or close it | <kbd>Meta</kbd>, or push the pointer into the top left corner |
+| See all apps | <kbd>Meta</kbd> twice |
+| Search | Start typing |
+| Pick something | Click it, or use the arrow keys and <kbd>Enter</kbd> |
+| Switch workspace | Scroll |
+| Move a window | Drag it to another workspace or monitor |
+| Add an app to the dock | Drag it there. To remove it, drop it on *Show Apps* |
+| Open a second window of an app | Middle-click it |
 
-| With the mouse | To |
+There are a few more: [all shortcuts](docs/shortcuts.md).
+
+## Make it yours
+
+Open the app menu and click **KDE Overview**.
+
+- **Animation:** faster, slower or off
+- **Opening:** with the top left corner, or only with the key
+- **Workspaces:** always keep an empty one ready
+- **Dock:** icon size, and whether open apps show up there
+- **Search:** what it looks for, and how results are laid out
+
+Right-click **KDE Overview** instead to update it now, turn it off for a while, or uninstall it.
+
+## Questions
+
+**Does it work with several monitors?**<br>
+Yes. Your windows show on every monitor. Search and the dock open on the one you are using.
+
+**What happens to my KDE panels?**<br>
+They hide while the Overview is open and are back when you close it. A panel at the top of the screen stays.
+
+**Will a KDE update break it?**<br>
+If one does, the Overview steps aside and Meta opens the normal KDE menu, until a fix arrives. New versions are tried in a
+hidden test on your computer first, and start without logging out.
+
+**Is it private?**<br>
+Yes. What you type is searched on your computer and never saved. Only KDE's own search tools may go online, for example to
+look up exchange rates.
+
+**Is it fast?**<br>
+It was built to be. It has been used on a PC with an NVIDIA card and monitors running at 360 and 170 Hz. The price is memory:
+about 250 MB when it was last measured. [Measurements](docs/bench)
+
+**Who controls the updates?**<br>
+They come straight from this repository, so installing it means trusting its owner.
+
+**What is missing compared with GNOME?**<br>
+Touchpad swipes, app folders, and rearranging the apps.
+
+## Something is wrong
+
+| Problem | Try this |
 | --- | --- |
-| Drag a window | Move it to another workspace or screen |
-| Drag an app onto the dock | Pin it. Drop it on *Show Apps* to unpin it |
-| Middle-click or <kbd>Ctrl</kbd> + click an app | Open a new window |
-| Right-click an app | See its windows, open a new one, pin or close it |
+| Meta does nothing, or opens the KDE menu | Right-click **KDE Overview** in the app menu and choose *Turn on or off*, twice |
+| Meta is dead after you turned the Overview off in System Settings | Choose *Update now* in the same menu |
+| Something else | Paste the install line again. It repairs everything and keeps your settings |
 
-Search also does sums, converts units (`50km`), and can lock, restart or shut down the computer.
+## Uninstall
 
-## Settings
+Right-click **KDE Overview** in the app menu and choose *Uninstall*. Meta opens the KDE menu again.
 
-| | You can change |
-| --- | --- |
-| **Opening** | Length of the animation, the top left corner, showing everything the moment Meta is released |
-| **Workspaces** | Always keeping an empty one at the end |
-| **Dock** | Icon size, open apps that are not pinned, dots under open apps |
-| **Search** | Kinds of results, where group names go, remembering answers until logout |
+Your settings stay in case you come back. To remove them too, delete `~/.config/kde-overviewrc` and the folder
+`~/.local/share/kde-overview`.
 
-## Speed
+---
 
-| | KDE Overview | GNOME Shell 51.2 |
-| --- | ---: | ---: |
-| Meta to the first picture | **59 ms** | 67 ms |
-| Meta to the last frame | **59 ms** | 89 ms |
-| Letter to results | **34 ms** | 196 ms |
-
-Both ran on the same computer without a graphics card, at 2560x1440 with 10 windows open. These are medians of 30 runs.
-GNOME turns its animations off on such a computer. There are no numbers for a real graphics card yet.
-
-KWin uses about 250 MB more memory with the Overview.
-
-<details>
-<summary><b>What exactly was compared</b></summary>
-<br>
-
-- **First picture:** the whole Overview in both. KDE Overview shows a picture it saved when a window last moved, with
-  every window that has changed since then drawn live on top. GNOME draws all windows live.
-- **Last frame:** KDE Overview is finished with its first frame. A quarter of a second later it draws again behind the
-  picture to get ready for the pointer and the keyboard, which changes nothing you can see.
-- **Results:** GNOME waits 150 ms after a letter before it searches, and shows "Searching…" meanwhile.
-- **Where GNOME is ahead:** it draws a single frame faster (20 ms against 54 ms, but it needs two or three), and a typed
-  letter itself appears after 29 ms instead of 34 ms, though without results.
-- **With a graphics card** KDE Overview opens differently: with live windows and an animation of 150 ms, which can be
-  changed or turned off.
-
-The full tables are in [docs/bench](docs/bench).
-
-</details>
-
-## Updates
-
-It looks for updates every day, a few minutes after login, and when KDE is updated.
-
-- **Tested first.** Each new version is opened in a hidden test copy of your KDE. If that fails, you keep the one you have.
-- **Out of your way.** If a KDE update breaks the Overview, Meta opens the KDE menu again until a fix is out.
-- **No interruptions.** New versions start by themselves while the Overview is closed, without logging out.
-
-Updates come straight from the main branch of this repository, so installing it means trusting whoever can change it.
-
-## Privacy
-
-What you type is searched on your computer and not saved. The Overview itself sends nothing anywhere. KDE's own search
-plugins may go online, for example to fetch exchange rates.
-
-## Help
-
-| Problem | Try |
-| --- | --- |
-| Meta does nothing or opens the KDE menu | Right-click **KDE Overview** in the app menu and choose *Turn on or off*, twice |
-| You unticked it in System Settings and Meta is dead | *Update now* in the same menu gives Meta back to KDE |
-| You want to know if it works with your KDE | Run `~/.local/share/kde-overview/kde-overview check` |
-
-Missing compared with GNOME: touchpad swipes, app folders, and rearranging the app grid.
-
-<details>
-<summary><b>Uninstall</b></summary>
-<br>
-
-Right-click **KDE Overview** in the app menu and choose *Uninstall*, or run:
-
-```sh
-~/.local/share/kde-overview/kde-overview uninstall
-```
-
-This gives your shortcuts back. The download folder `~/.local/share/kde-overview` and your settings in
-`~/.config/kde-overviewrc` stay until you delete them.
-
-</details>
-
-## Develop
-
-It is written in QML and JavaScript, and nothing has to be built. [How it works](docs/how-it-works.md) explains the design
-and lists the tests.
-
+Curious how it is made? Read [how it works](docs/how-it-works.md).
 Licensed under [GPL-2.0-or-later](LICENSE). The window layout is ported from GNOME Shell.
