@@ -15,7 +15,8 @@ Item {
         {part: -1, row: 0, title: "Window", subtext: "Activate running window", icon: "preferences-system-windows"},
         {part: -1, row: 1, title: "Window", subtext: "Activate running window", icon: "preferences-system-windows"}]}]
     readonly property var theme: ov.theme
-    readonly property var search: runner.item
+    // All of KDE's search, shared by the screens (Overview.qml)
+    readonly property var search: view.primary ? ov.search : null
 
     // The page is always dark, so one-coloured icons have to be light in a light colour scheme too.
     Kirigami.Theme.inherit: false
@@ -53,9 +54,9 @@ Item {
             settledFor = key;
         } else if (remembering && remembered[key] && settledFor !== key) {
             shown = remembered[key];
-        } else if (runner.item && runner.item.text === key && settledFor !== key) {
+        } else if (search && search.text === key && settledFor !== key) {
             // The letter was not held back any longer. What has arrived so far is shown with it.
-            shown = runner.item.groups.slice(0, 8);
+            shown = search.groups.slice(0, 8);
         }
         ready = null;
     }
@@ -72,6 +73,23 @@ Item {
         }
     }
 
+    // This screen goes on where another one was.
+    function adopt(old) {
+        remembered = old.remembered;
+        rememberedCount = old.rememberedCount;
+        shown = old.shown;
+        settledFor = old.settledFor;
+        ready = old.ready;
+        selected = Math.min(old.selected, Math.max(0, total - 1));
+        // What the other screen had not asked yet, or not shown yet
+        if (asked !== "") {
+            query();
+            if (search && !search.busy) {
+                Qt.callLater(settled);
+            }
+        }
+    }
+
     function same(a, b) {
         return a.length === b.length && a.every((group, i) => group.name === b[i].name
             && group.items.length === b[i].items.length && group.items.every((item, j) => {
@@ -85,8 +103,8 @@ Item {
         }
         if (asked === "") {
             queryDelay.stop();
-            if (runner.item) {
-                runner.item.text = "";
+            if (search) {
+                search.text = "";
             }
             return;
         }
@@ -107,11 +125,11 @@ Item {
     // moment after the first piece.
     function settled() {
         settle.stop();
-        const text = runner.item ? runner.item.text : "";
+        const text = search ? search.text : "";
         if (text === "" || text !== key && text !== asked) {
             return;
         }
-        const groups = runner.item.groups.slice(0, 8);
+        const groups = search.groups.slice(0, 8);
         if (text === key) {
             // A remembered answer that turns out to be right stays as it is, which saves drawing it again.
             if (!same(shown, groups)) {
@@ -184,7 +202,7 @@ Item {
 
     function runItem(item) {
         // A remembered result cannot be opened before the new answer has confirmed it.
-        if (answered && runner.item.run(item)) {
+        if (answered && search.run(item)) {
             ov.close();
         }
     }
@@ -221,23 +239,23 @@ Item {
         onTriggered: root.query()
     }
     function query() {
-        if (runner.item && runner.item.text !== asked) {
+        if (search && search.text !== asked) {
             settle.stop();
-            runner.item.text = asked;
+            search.text = asked;
             queryDelay.restart();
         }
     }
 
     Connections {
-        target: runner.item
+        target: root.search
         function onBusyChanged() {
-            if (!runner.item.busy) {
+            if (!search.busy) {
                 // The last piece is put in place after this.
                 Qt.callLater(root.settled);
             }
         }
         function onGroupsChanged() {
-            if (root.settledFor === root.key && runner.item.text === root.key) {
+            if (root.settledFor === root.key && search.text === root.key) {
                 // A late piece of an answer that is already on screen
                 Qt.callLater(root.settled);
             } else if (!settle.running) {
@@ -251,37 +269,6 @@ Item {
         interval: 40
         onTriggered: root.settled()
     }
-    Binding {
-        target: runner.item
-        when: runner.item !== null
-        property: "wanted"
-        value: ({
-            windows: root.ov.configuration.SearchWindows,
-            settings: root.ov.configuration.SearchSettings,
-            files: root.ov.configuration.SearchFiles,
-            calculator: root.ov.configuration.SearchCalculator,
-            commands: root.ov.configuration.SearchCommands,
-            other: root.ov.configuration.SearchOther,
-        })
-    }
-
-    // Without a delay: a Timer would have the whole screen drawn once more when it runs out.
-    Connections {
-        target: root.ov
-        function onVisibleChanged() {
-            if (runner.item) {
-                runner.item.ready = root.ov.visible;
-            }
-        }
-    }
-
-    // In its own file, so that app search keeps working if KDE changes this part.
-    Loader {
-        id: runner
-        active: root.view.primary
-        source: "Runner.qml"
-    }
-
     Text {
         anchors.centerIn: parent
         visible: root.active && root.total === 0
@@ -326,7 +313,7 @@ Item {
             Repeater {
                 id: cards
                 // The cards and their rows always exist too.
-                model: root.view.primary ? 8 : 0
+                model: 8
                 Item {
                     id: card
                     required property int index

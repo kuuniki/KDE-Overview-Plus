@@ -28,16 +28,21 @@
     </widget>
    </item>
    <item row="3" column="1">
+    <widget class="QCheckBox" name="kcfg_FollowMouse">
+     <property name="text"><string>Search and dock on the screen with the pointer (off: on the screen of the active window)</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
     <widget class="QCheckBox" name="kcfg_ExtraWorkspace">
      <property name="text"><string>Always keep one empty workspace at the end</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="5" column="0">
     <widget class="QLabel">
      <property name="text"><string>Dock icons:</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="5" column="1">
     <widget class="QComboBox" name="kcfg_DockIconSize">
      <item>
       <property name="text"><string>Largest that fits</string></property>
@@ -53,22 +58,22 @@
      </item>
     </widget>
    </item>
-   <item row="5" column="1">
+   <item row="6" column="1">
     <widget class="QCheckBox" name="kcfg_DockShowRunning">
      <property name="text"><string>Show open apps that are not pinned</string></property>
     </widget>
    </item>
-   <item row="6" column="1">
+   <item row="7" column="1">
     <widget class="QCheckBox" name="kcfg_DockRunningDots">
      <property name="text"><string>Mark open apps with a dot</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="8" column="0">
     <widget class="QLabel">
      <property name="text"><string>Search results:</string></property>
     </widget>
    </item>
-   <item row="7" column="1">
+   <item row="8" column="1">
     <widget class="QComboBox" name="kcfg_SearchLayout">
      <item>
       <property name="text"><string>Group name beside its results, as in GNOME</string></property>
@@ -78,42 +83,42 @@
      </item>
     </widget>
    </item>
-   <item row="8" column="0">
+   <item row="9" column="0">
     <widget class="QLabel">
      <property name="text"><string>Search shows:</string></property>
     </widget>
    </item>
-   <item row="8" column="1">
+   <item row="9" column="1">
     <widget class="QCheckBox" name="kcfg_SearchWindows">
      <property name="text"><string>Open windows</string></property>
     </widget>
    </item>
-   <item row="9" column="1">
+   <item row="10" column="1">
     <widget class="QCheckBox" name="kcfg_SearchSettings">
      <property name="text"><string>System settings</string></property>
     </widget>
    </item>
-   <item row="10" column="1">
+   <item row="11" column="1">
     <widget class="QCheckBox" name="kcfg_SearchFiles">
      <property name="text"><string>Files and places</string></property>
     </widget>
    </item>
-   <item row="11" column="1">
+   <item row="12" column="1">
     <widget class="QCheckBox" name="kcfg_SearchCalculator">
      <property name="text"><string>Calculator and unit conversion</string></property>
     </widget>
    </item>
-   <item row="12" column="1">
+   <item row="13" column="1">
     <widget class="QCheckBox" name="kcfg_SearchCommands">
      <property name="text"><string>Shut down, restart, sleep, lock and log out</string></property>
     </widget>
    </item>
-   <item row="13" column="1">
+   <item row="14" column="1">
     <widget class="QCheckBox" name="kcfg_SearchOther">
      <property name="text"><string>Everything else KDE's search finds (shortcuts, software, bookmarks; these come a moment later)</string></property>
     </widget>
    </item>
-   <item row="14" column="1">
+   <item row="15" column="1">
     <widget class="QCheckBox" name="kcfg_SearchRemember">
      <property name="text"><string>Remember answers until logout, to show them at once (never saved to disk)</string></property>
     </widget>

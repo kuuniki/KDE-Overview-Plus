@@ -465,19 +465,55 @@ Parts {
         }
     }
 
-    // The dock, the search field and the workspaces are on the screen that is in use when the overview opens. While it
-    // is open they stay where they are.
+    // The dock, the search field and the apps are on the screen with the pointer, or on the one with the active window if
+    // that was chosen in the settings.
     function choosePrimary() {
         const screens = KWin.Workspace.screens;
-        let chosen = KWin.Workspace.activeScreen ?? screens[0];
+        const wish = configuration.FollowMouse ? KWin.Workspace.screenAt(KWin.Workspace.cursorPos) : null;
+        let chosen = wish ?? KWin.Workspace.activeScreen ?? screens[0];
         if (running && primaryView && screens.includes(primaryView.screen)) {
             chosen = primaryView.screen;
         }
-        const view = chosen ? views[chosen.name] ?? null : null;
+        setPrimary(chosen ? views[chosen.name] ?? null : null);
+    }
+
+    function setPrimary(view) {
+        const old = primaryView;
         for (const name in views) {
             views[name].primary = views[name] === view;
         }
         primaryView = view;
+        if (view && old && old !== view && Object.values(views).includes(old)) {
+            view.takeOver(old);
+        }
+    }
+
+    // While the overview is open they move to the other screen together with the pointer, but not in the middle of
+    // dragging something there.
+    function follow() {
+        const pos = KWin.Workspace.cursorPos;
+        const now = primaryView?.screen.geometry;
+        if (now && pos.x >= now.x && pos.x < now.x + now.width && pos.y >= now.y && pos.y < now.y + now.height) {
+            return;
+        }
+        if (!running) {
+            choosePrimary();
+            return;
+        }
+        const screen = KWin.Workspace.screenAt(pos);
+        const view = screen ? views[screen.name] ?? null : null;
+        if (!view || view === primaryView || to === 0 || starting || dragWindow || dragApp) {
+            return;
+        }
+        // Letters that are still held back go into the field first.
+        primaryView?.entry.flush();
+        pictured = false;
+        setPrimary(view);
+        const holder = host.viewForScreen(screen);
+        if (holder) {
+            host.activateView(holder);
+        }
+        view.takeFocus();
     }
 
     function attach(holder, screen) {
@@ -532,6 +568,32 @@ Parts {
     Component {
         id: screenComponent
         ScreenView {}
+    }
+
+    // In its own file, so that app search keeps working if KDE changes this part.
+    readonly property var search: searchLoader.item
+    Loader {
+        id: searchLoader
+        source: "Runner.qml"
+    }
+    Binding {
+        target: ov.search
+        when: ov.search !== null
+        property: "wanted"
+        value: ({
+            windows: ov.configuration.SearchWindows,
+            settings: ov.configuration.SearchSettings,
+            files: ov.configuration.SearchFiles,
+            calculator: ov.configuration.SearchCalculator,
+            commands: ov.configuration.SearchCommands,
+            other: ov.configuration.SearchOther,
+        })
+    }
+    // Without a delay: a Timer would have the whole screen drawn once more when it runs out.
+    onVisibleChanged: {
+        if (search) {
+            search.ready = visible;
+        }
     }
 
     Instant {
@@ -606,6 +668,17 @@ Parts {
         function onScreensChanged() {
             Qt.callLater(ov.syncScreens);
         }
+    }
+    Connections {
+        target: KWin.Workspace
+        // Without a graphics card, the picture that is kept ready is of the screen that will be the primary one.
+        enabled: ov.configuration.FollowMouse && (ov.running || ov.plain)
+        function onCursorPosChanged() {
+            ov.follow();
+        }
+    }
+    Connections {
+        target: KWin.Workspace
         // Mostly the screen is known before Meta is pressed, so that opening has less to do.
         function onWindowActivated() {
             if (!ov.visible && !ov.starting) {

@@ -7,6 +7,7 @@ FocusScope {
 
     required property var ov
     property alias text: input.text
+    readonly property int cursor: input.cursorPosition
     readonly property bool atEnd: input.cursorPosition === input.text.length
     readonly property var theme: ov.theme
     // True for the copy that only shows what the field looks like
@@ -26,6 +27,10 @@ FocusScope {
         holdTimer.start();
         ov.askedText = input.text + pending;
         return true;
+    }
+
+    function moveCursor(position) {
+        input.cursorPosition = Math.min(position, input.length);
     }
 
     function press(event) {

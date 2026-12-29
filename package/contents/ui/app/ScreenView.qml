@@ -11,6 +11,15 @@ FocusScope {
     required property var ov
     required property var screen
     property bool primary: false
+    // 1 on the primary screen, 0 on the others. In between while the dock and the search field move from one to another.
+    property real lead: primary ? 1 : 0
+    Behavior on lead {
+        enabled: root.ov.running && !root.ov.plain && root.ov.duration > 0
+        NumberAnimation {
+            duration: root.ov.duration
+            easing.type: Easing.OutQuad
+        }
+    }
 
     width: screen.geometry.width
     height: screen.geometry.height
@@ -24,15 +33,16 @@ FocusScope {
     readonly property real aspect: width / height
 
     // A KDE panel at the top stays visible, like GNOME's top bar.
-    property real topInset: 0
+    property real inset: 0
+    readonly property real topInset: lead > 0 ? inset : 0
     property bool panel: false
     property var panels: ({})
     readonly property real space: height - topInset
     readonly property int spacing: Math.round(space * 0.02)
     readonly property real searchHeight: 55
     readonly property real dashHeight: dash.implicitHeight
-    readonly property bool stripShown: primary && ov.desktops.count > 2
-    readonly property real stripHeight: stripShown ? Math.min(Math.round(space * 0.05) , 400) : 0
+    readonly property bool stripShown: lead > 0 && ov.desktops.count > 2
+    readonly property real stripHeight: ov.desktops.count > 2 ? Math.min(Math.round(space * 0.05), 400) : 0
 
     // Where the dock and the search field rest, for the copies that appear before everything else
     readonly property rect dashRect: Qt.rect(dash.x, height - dash.height, dash.width, dash.height)
@@ -42,21 +52,28 @@ FocusScope {
 
     readonly property var hiddenBox: ({x: 0, y: 0, width: width, height: height})
     readonly property var windowsBox: {
-        if (!primary) {
-            const pad = Math.round(0.2 * height / 2);
-            return {x: 0, y: pad, width: width, height: height - 2 * pad};
-        }
-        const top = searchHeight + Math.round(spacing * 0.6) + (stripShown ? stripHeight + Math.round(spacing * 0.4) : 0);
+        const pad = Math.round(0.2 * height / 2);
+        return between({x: 0, y: pad, width: width, height: height - 2 * pad}, mainBox, lead);
+    }
+    // The same on the primary screen
+    readonly property var mainBox: {
+        const top = searchHeight + Math.round(spacing * 0.6) + (stripHeight > 0 ? stripHeight + Math.round(spacing * 0.4) : 0);
         return {x: 0, y: topInset + top, width: width, height: space - dashHeight - spacing - top};
     }
-    readonly property var gridBox: primary
-        ? ({x: 0, y: topInset + searchHeight + spacing, width: width, height: Math.round(space * 0.15)})
-        : windowsBox
+    readonly property var gridBox: between(windowsBox,
+        {x: 0, y: topInset + searchHeight + spacing, width: width, height: Math.round(space * 0.15)}, lead)
+
+    function between(a, b, amount) {
+        return amount === 0 ? a : amount === 1 ? b : {
+            x: Layout.lerp(a.x, b.x, amount), y: Layout.lerp(a.y, b.y, amount),
+            width: Layout.lerp(a.width, b.width, amount), height: Layout.lerp(a.height, b.height, amount),
+        };
+    }
 
     // 0 = one workspace fills the box, 1 = all workspaces side by side
-    readonly property real fit: primary ? ov.mix(0, 0, 1) : 0
+    readonly property real fit: lead * ov.mix(0, 0, 1)
     // How far the windows are spread out
-    readonly property real spread: primary ? ov.mix(0, 1, 0) : ov.mix(0, 1, 1)
+    readonly property real spread: Layout.lerp(ov.mix(0, 1, 1), ov.mix(0, 1, 0), lead)
 
     readonly property var currentDesktop: KWin.Workspace.currentDesktopForScreen
         ? (desktopTick, KWin.Workspace.currentDesktopForScreen(screen)) : KWin.Workspace.currentDesktop
@@ -101,10 +118,11 @@ FocusScope {
     property var selectedWindow: null
     property int selectedApp: -1
 
-    function singleCard(box, index) {
+    // "offset" says how many workspaces away from the current one.
+    function singleCard(box, offset) {
         const cardWidth = box.height * aspect;
         const gap = Layout.clamp((box.width - cardWidth) / 2 - cardWidth * 0.4, 24, 80);
-        return {x: box.x + (box.width - cardWidth) / 2 + (index - scroll) * (cardWidth + gap), y: box.y,
+        return {x: box.x + (box.width - cardWidth) / 2 + offset * (cardWidth + gap), y: box.y,
                 width: cardWidth, height: box.height};
     }
 
@@ -128,8 +146,10 @@ FocusScope {
         width: width,
         height: ov.mix(hiddenBox.height, windowsBox.height, gridBox.height),
     })
-    readonly property real cardWidthForWindows: windowsBox.height * aspect
-    readonly property real cardHeightForWindows: windowsBox.height
+    // The windows are laid out for the size a workspace has on the primary screen. On the others it is only scaled, so
+    // nothing has to be laid out again when the primary screen changes.
+    readonly property real cardWidthForWindows: mainBox.height * aspect
+    readonly property real cardHeightForWindows: mainBox.height
 
     function prepare() {
         selectedWindow = null;
@@ -180,14 +200,14 @@ FocusScope {
     }
 
     function updateInset() {
-        let inset = 0;
+        let found = 0;
         for (const w of KWin.Workspace.stackingOrder) {
             if (w.dock && !w.hidden && w.output === screen && w.width > w.height
                     && w.y - screen.geometry.y < 20 && w.height < height / 5) {
-                inset = Math.max(inset, w.y - screen.geometry.y + w.height);
+                found = Math.max(found, w.y - screen.geometry.y + w.height);
             }
         }
-        topInset = primary ? inset : 0;
+        inset = found;
     }
 
     function grabWallpaper(done) {
@@ -199,6 +219,23 @@ FocusScope {
 
     function takeFocus() {
         (ov.covering ? cover : entry).forceActiveFocus();
+    }
+
+    // The other screen was the primary one until now. What was typed there and what was found stays.
+    function takeOver(old) {
+        results.adopt(old.results);
+        entry.moveCursor(old.entry.cursor);
+        appGrid.go(Math.floor(old.appGrid.page * old.appGrid.perPage / appGrid.perPage));
+        selectedApp = old.selectedApp;
+        linger.stop();
+        old.leave();
+    }
+    function leave() {
+        // Its picture shows the workspaces in another place.
+        linger.stop();
+        menu.close();
+        selectedWindow = null;
+        selectedApp = -1;
     }
 
     // A click that came before the item under the pointer was there to receive it
@@ -537,24 +574,25 @@ FocusScope {
 
         Repeater {
             id: cards
-            model: root.primary ? root.ov.desktops.rows : 1
+            model: root.ov.desktops.rows
             WorkspaceCard {
                 required property int index
-                readonly property int desktopIndex: root.primary ? index : root.currentIndex
-                readonly property var single: root.singleCard(root.box, root.primary ? index : root.scroll)
+                readonly property var single: root.singleCard(root.box, root.lead > 0 ? index - root.scroll : 0)
                 readonly property var small: root.fit > 0 ? root.gridCard(root.gridBox, index) : single
 
                 ov: root.ov
                 view: root
-                desktop: root.ov.desktops.list[desktopIndex] ?? null
-                current: desktopIndex === root.currentIndex
+                desktop: root.ov.desktops.list[index] ?? null
+                current: index === root.currentIndex
                 x: Layout.lerp(single.x, small.x, root.fit)
                 y: Layout.lerp(single.y, small.y, root.fit)
                 width: Layout.lerp(single.width, small.width, root.fit)
                 height: Layout.lerp(single.height, small.height, root.fit)
-                scale: root.primary ? Layout.lerp(1, 0.94, Math.min(1, Math.abs(root.scroll - index))) : 1
-                visible: x < root.width && x + width > 0
-                onClicked: root.clickDesktop(desktopIndex)
+                scale: Layout.lerp(1, 0.94, Math.min(1, Math.abs(root.scroll - index)) * root.lead)
+                // The other screens only show the current workspace.
+                opacity: current ? 1 : root.lead
+                visible: opacity > 0 && x < root.width && x + width > 0
+                onClicked: root.clickDesktop(index)
             }
         }
     }
@@ -564,7 +602,7 @@ FocusScope {
         ov: root.ov
         view: root
         visible: root.stripShown && opacity > 0
-        opacity: root.ov.searching || root.ov.pictured ? 0 : root.ov.mix(0, 1, 0)
+        opacity: root.ov.searching || root.ov.pictured ? 0 : root.lead * root.ov.mix(0, 1, 0)
         scale: root.ov.mix(1, 1, 0.5)
         x: (root.width - width) / 2
         y: root.topInset + root.searchHeight + Math.round(root.spacing * 0.6)
@@ -578,11 +616,13 @@ FocusScope {
         view: root
         width: root.width
         height: root.space - root.searchHeight - root.gridBox.height - root.dashHeight - 3 * root.spacing
-        y: root.ov.mix(root.height, root.height, shownY)
-        visible: root.primary && (root.ov.from === 2 || root.ov.to === 2) && !root.ov.searching
+        y: Layout.lerp(root.height, root.ov.mix(root.height, root.height, shownY), root.lead)
+        visible: root.lead > 0 && (root.ov.from === 2 || root.ov.to === 2) && !root.ov.searching
     }
 
     readonly property alias results: results
+    readonly property alias entry: entry
+    readonly property alias appGrid: appGrid
 
     SearchResults {
         id: results
@@ -618,6 +658,7 @@ FocusScope {
             y: window.y - root.screen.geometry.y
             width: window.width
             height: window.height
+            opacity: stays ? root.lead : 1
             visible: !window.hidden && (stays || root.ov.to === 0 && root.panels[String(window.internalId)] === true)
         }
     }
@@ -625,8 +666,8 @@ FocusScope {
     SearchEntry {
         id: entry
         ov: root.ov
-        visible: root.primary
-        opacity: root.ov.asleep ? 0 : root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1)
+        visible: root.lead > 0
+        opacity: root.ov.asleep ? 0 : root.lead * (root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1))
         still: root.ov.posing
         x: Math.round((root.width - width) / 2)
         y: root.topInset + 12
@@ -637,11 +678,11 @@ FocusScope {
         id: dash
         ov: root.ov
         view: root
-        visible: root.primary
+        visible: root.lead > 0
         maxWidth: root.width - 12
         maxHeight: Math.round(root.space * 0.16)
         x: Math.round((root.width - width) / 2)
-        y: root.height - height + (root.ov.instant && root.ov.to !== 0 ? 0 : root.ov.mix(height, 0, 0))
+        y: root.height - height * root.lead * (root.ov.instant && root.ov.to !== 0 ? 1 : root.ov.mix(0, 1, 1))
         opacity: root.ov.asleep || root.panel && root.ov.to === 0 ? 0
             : root.ov.instant ? 1 : root.ov.mix(0, 1, 1)
     }
