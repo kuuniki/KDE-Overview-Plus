@@ -217,7 +217,7 @@ KWin.SceneEffect {
     }
 
     function start() {
-        pictured = wanted === 1 && quick.fresh && !quick.backgroundMarked;
+        pictured = wanted === 1 && quick.fresh && !quick.backgroundMarked && Object.values(views).every(view => view.hasPicture);
         awake = false;
         jump = pictured;
         prepare(wanted);
@@ -250,8 +250,7 @@ KWin.SceneEffect {
 
     // Puts the overview in one of its states without showing it, for the picture that is kept ready.
     function pictureOf(name) {
-        const grab = quick.grabs[name];
-        return grab ? grab.url : "";
+        return quick.grabs[name] ?? "";
     }
 
     // After a search the kept picture is shown again if it is still right, which is much cheaper than having

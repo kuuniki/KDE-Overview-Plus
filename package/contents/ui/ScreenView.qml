@@ -340,6 +340,7 @@ FocusScope {
 
     // The picture that was kept ready: the workspaces with their windows, as they look when the overview is open.
     // It stays for a moment after the live windows have taken over, so that no frame is without them.
+    readonly property bool hasPicture: pictureData.status === Image.Ready
     Image {
         id: pictureData
         anchors.fill: parent

@@ -3,15 +3,17 @@ import QtQuick
 import org.kde.kwin as KWin
 import org.kde.kirigami as Kirigami
 
-// Two things are kept ready so that Meta shows the overview at once.
+// A finished picture of each screen's overview is kept ready, so that Meta shows the overview at once.
 //
-// A finished picture of each screen's overview waits in a window far outside the screens, with the dock and the
-// search field on top. On Meta these windows are only moved into place, which needs no drawing, so the whole
-// overview is on screen with the next frame.
+// It waits in a window far outside the screens. On Meta that window is only moved into place, which needs no drawing,
+// so the whole overview is on screen with the next frame. The overview itself then opens behind it. In its first frame
+// it draws nothing but the same picture, and the windows that have changed since it was made. Everything else follows a
+// moment later, or as soon as the pointer moves or something is typed.
 //
-// The overview itself then opens behind them. It shows the same picture in its first frame instead of drawing
-// every window and the wallpaper again, and changes to the live windows as soon as something moves or changes.
-// The picture is drawn again, out of sight, whenever the windows or workspaces have changed.
+// Without a graphics card, showing a window as large as the screen takes about as long as the overview itself. There
+// only the dock and the search field go first, in small windows of their own.
+//
+// The picture is made again, out of sight, whenever the windows or workspaces have changed.
 Item {
     id: root
 
@@ -44,7 +46,7 @@ Item {
     signal renewed()
     // Listening for windows that draw something new
     property bool watching: false
-    // The finished pictures, by screen name
+    // The addresses of the finished pictures, by screen name
     property var grabs: ({})
     // Small pictures of the wallpapers, by screen name
     property var backgrounds: ({})
@@ -128,7 +130,13 @@ Item {
                 return false;
             }
         }
-        grabs = pending;
+        // Only the addresses are kept: the items that show the pictures hold on to them, and a second copy of each
+        // would stay in memory otherwise.
+        const now = {};
+        for (const name in pending) {
+            now[name] = pending[name].url;
+        }
+        grabs = now;
         backgrounds = pendingBackgrounds;
         pending = {};
         pendingBackgrounds = {};
@@ -356,14 +364,16 @@ Item {
             visible: root.ready && root.ov.instant && view !== null
             x: (view ? view.screen.geometry.x : 0) + (root.shown && root.pictured ? 0 : -30000)
             y: view ? view.screen.geometry.y : 0
-            width: view ? view.width : 1
-            height: view ? view.height : 1
+            // Where the picture is never shown this way, the window is only large while the picture is being made.
+            readonly property bool large: view !== null && (root.busy || !root.software)
+            width: large ? view.width : 1
+            height: large ? view.height : 1
 
             Image {
                 anchors.fill: parent
                 cache: false
                 visible: root.fresh && !root.busy
-                source: root.ov.pictureOf(picture.modelData)
+                source: root.software ? "" : root.ov.pictureOf(picture.modelData)
             }
             Item {
                 id: holder
