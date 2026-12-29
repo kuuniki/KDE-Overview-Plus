@@ -58,20 +58,22 @@ There are a few more: [all shortcuts](docs/shortcuts.md).
 
 ## Make it yours
 
-Open the app menu and click **KDE Overview**.
+Open the app menu and click **KDE Overview**. The settings are in four tabs:
 
-- **Animation:** faster, slower or off
-- **Opening:** with the top left corner, or only with the key
-- **Workspaces:** always keep an empty one ready
-- **Dock:** icon size, and whether open apps show up there
-- **Search:** what it looks for, and how results are laid out
+- **Opening:** how fast it opens, or no animation at all. Whether the top left corner opens it, and on which monitor search
+  and the dock appear.
+- **Dock:** size and spacing of the icons, a see-through background, and hiding it until you need it.
+- **Search:** what it looks for, and how the results are laid out.
+- **Updates:** update right now instead of waiting for the daily check.
 
-Right-click **KDE Overview** instead to update it now, turn it off for a while, or uninstall it.
+<p><img src="docs/settings.png" width="598" alt="The settings window, showing the options for the dock"></p>
+
+To turn the Overview off for a while or uninstall it, right-click **KDE Overview** in the app menu.
 
 ## Questions
 
 **Does it work with several monitors?**<br>
-Yes. Your windows show on every monitor. Search and the dock open on the one you are using.
+Yes. Your windows show on every monitor. Search and the dock follow your mouse from one to the other.
 
 **What happens to my KDE panels?**<br>
 They hide while the Overview is open and are back when you close it. A panel at the top of the screen stays.
