@@ -1,0 +1,522 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Installs, updates, checks and removes KDE Overview. Run without arguments for help. Needs no root.
+set -uo pipefail
+
+id=kde-overview
+source_dir=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/kde-overview
+effect_dir=$data/kwin/effects/kde-overview
+units=$config/systemd/user
+desktop_file=$data/applications/kde-overview.desktop
+
+meta=16777250
+meta_a=268435521
+
+say() { printf '%s\n' "$*"; }
+notify() {
+    say "$1: $2"
+    command -v notify-send >/dev/null && notify-send -a "KDE Overview" -i view-app-grid-symbolic "$1" "$2" 2>/dev/null
+    return 0
+}
+
+# One change at a time: an update, the app menu and a terminal can all be busy with the same files.
+lock() {
+    exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kde-overview.lock" || return 0
+    flock -w 300 9 || say "Another KDE Overview command is still busy. Going on anyway."
+}
+
+# --- KWin and shortcuts -------------------------------------------------------------------------
+
+effects() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@" 2>/dev/null; }
+keys() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@" 2>/dev/null; }
+
+# The values in busctl's answer, each followed by a zero byte. Names may hold quotes, spaces and other languages.
+values() {
+    local value
+    while IFS= read -r value; do
+        case $value in
+            \"*) value=${value:1:-1}; printf '%b\0' "${value//\\\"/\"}" ;;
+            *) printf '%s\0' "$value" ;;
+        esac
+    done < <(grep -oE '"([^"\\]|\\.)*"|[^ "]+')
+}
+
+# Takes a shortcut away from every action that uses it, and remembers the action's old keys.
+free_key() {
+    local key=$1 i j n
+    local -a words entry ours rest
+    readarray -d '' -t words < <(keys globalShortcutsByKey '(ai)(i)' 4 "$key" 0 0 0 0 | values)
+    [ ${#words[@]} -gt 2 ] || return 0
+    i=2
+    while [ "$i" -lt ${#words[@]} ]; do
+        # action, its label, component, its label, context, its label, keys, default keys
+        entry=("${words[@]:i:6}")
+        i=$((i + 6)); i=$((i + 1 + words[i])); i=$((i + 1 + words[i]))
+        case ${entry[2]}/${entry[0]} in "kwin/KDE Overview"*) continue ;; esac
+        readarray -d '' -t ours < <(keys shortcutKeys as 4 "${entry[2]}" "${entry[0]}" "" "" | values)
+        [ ${#ours[@]} -ge 2 ] || continue
+        # Only the first time: later, the keys it has now are no longer the ones it had before the overview.
+        grep -qF "${entry[2]}"$'\t'"${entry[0]}"$'\t' "$state/shortcuts" \
+            || printf '%s\t%s\t%s\t%s\t%s\n' "${entry[2]}" "${entry[0]}" "${entry[3]}" "${entry[1]}" "${ours[*]:1}" >> "$state/shortcuts"
+        rest=(); n=0; j=2
+        while [ "$j" -lt ${#ours[@]} ]; do
+            if [ "${ours[j + 1]}" != "$key" ]; then
+                rest+=("${ours[@]:j:5}"); n=$((n + 1))
+            fi
+            j=$((j + 5))
+        done
+        keys setForeignShortcutKeys 'asa(ai)' 4 "${entry[2]}" "${entry[0]}" "${entry[3]}" "${entry[1]}" "$n" "${rest[@]}" >/dev/null
+    done
+}
+
+# Safe to run again: after KDE's shortcuts were reset, Meta belongs to the application menu once more.
+take_keys() {
+    touch "$state/shortcuts"
+    free_key $meta
+    free_key $meta_a
+    keys setForeignShortcutKeys 'asa(ai)' 4 kwin "KDE Overview" KWin "Show or hide the Overview" 1 4 $meta 0 0 0 >/dev/null
+    keys setForeignShortcutKeys 'asa(ai)' 4 kwin "KDE Overview Apps" KWin "Show all apps in the Overview" 1 4 $meta_a 0 0 0 >/dev/null
+}
+
+return_keys() {
+    [ -e "$state/shortcuts" ] || return
+    keys setForeignShortcutKeys 'asa(ai)' 4 kwin "KDE Overview" KWin "Show or hide the Overview" 0 >/dev/null
+    keys setForeignShortcutKeys 'asa(ai)' 4 kwin "KDE Overview Apps" KWin "Show all apps in the Overview" 0 >/dev/null
+    local component action component_label action_label old
+    while IFS=$'\t' read -r component action component_label action_label old; do
+        # shellcheck disable=SC2086 # a list of numbers
+        keys setForeignShortcutKeys 'asa(ai)' 4 "$component" "$action" "$component_label" "$action_label" $old >/dev/null
+    done < "$state/shortcuts"
+    rm -f "${state:?}/shortcuts"
+}
+
+# KDE's own overview also opens from the top left corner.
+take_corner() {
+    [ -e "$state/corner" ] && return
+    kreadconfig6 --file kwinrc --group Effect-overview --key BorderActivate --default unset > "$state/corner"
+    kwriteconfig6 --file kwinrc --group Effect-overview --key BorderActivate 9
+    effects reconfigureEffect s overview >/dev/null
+}
+
+return_corner() {
+    [ -e "$state/corner" ] || return
+    local old
+    old=$(cat "$state/corner")
+    if [ "$old" = unset ]; then
+        kwriteconfig6 --file kwinrc --group Effect-overview --key BorderActivate --delete
+    else
+        kwriteconfig6 --file kwinrc --group Effect-overview --key BorderActivate "$old"
+    fi
+    rm -f "${state:?}/corner"
+    effects reconfigureEffect s overview >/dev/null
+}
+
+turn_on() {
+    local try
+    kwriteconfig6 --file kwinrc --group Plugins --key kde-overviewEnabled true
+    # KWin remembers its list of effects for a while, so a new one can take up to half a minute to be found.
+    for try in {1..45}; do
+        [[ $(effects isEffectLoaded s $id) == "b true" || $(effects loadEffect s $id) == "b true" ]] && break
+        sleep 1
+    done
+    take_corner
+    # The effect registers its shortcuts a moment after it has loaded.
+    sleep 1
+    take_keys
+}
+
+turn_off() {
+    kwriteconfig6 --file kwinrc --group Plugins --key kde-overviewEnabled false
+    effects unloadEffect s $id >/dev/null
+    return_keys
+    return_corner
+}
+
+is_on() { [ "$(kreadconfig6 --file kwinrc --group Plugins --key kde-overviewEnabled --default false)" = true ]; }
+
+# --- Install ------------------------------------------------------------------------------------
+
+# The version in use is only replaced by a complete copy. Otherwise it stays, and this fails.
+copy_effect() {
+    local new=$data/kwin/kde-overview.new old=$data/kwin/kde-overview.old
+    mkdir -p "$data/kwin/effects" || return 1
+    rm -rf "${new:?}" "${old:?}"
+    if ! cp -r "$source_dir/package" "$new"; then
+        rm -rf "${new:?}"
+        return 1
+    fi
+    if [ -e "$effect_dir" ]; then
+        mv "$effect_dir" "$old" || return 1
+    fi
+    if ! mv "$new" "$effect_dir"; then
+        [ ! -e "$old" ] || mv "$old" "$effect_dir"
+        return 1
+    fi
+    rm -rf "${old:?}"
+}
+
+# The first time, the dash starts with the apps pinned to the taskbar.
+import_pins() {
+    [ -e "$config/kde-overviewrc" ] && return
+    local item app list=
+    while read -r item; do
+        case $item in
+            preferred://browser) app=$(xdg-settings get default-web-browser 2>/dev/null) ;;
+            preferred://filemanager) app=$(xdg-mime query default inode/directory 2>/dev/null) ;;
+            applications:*) app=${item#applications:} ;;
+            file://*.desktop) app=${item##*/} ;;
+            *) app= ;;
+        esac
+        [[ $app == *.desktop && ",$list," != *",$app,"* ]] && list=${list:+$list,}$app
+    done < <(grep -hm1 '^launchers=' "$config/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null \
+        | sed 's/^launchers=//' | tr ',' '\n')
+    [ -n "$list" ] && printf '[General]\npinned="%s"\n' "$list" > "$config/kde-overviewrc"
+}
+
+install_updater() {
+    mkdir -p "$units"
+    cat > "$units/kde-overview-update.service" <<END
+[Unit]
+Description=Update KDE Overview and check it against the installed KDE
+
+[Service]
+Type=oneshot
+ExecStart="$source_dir/kde-overview" update --quiet
+END
+    cat > "$units/kde-overview-update.timer" <<END
+[Unit]
+Description=Update KDE Overview daily
+
+[Timer]
+OnStartupSec=3min
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+END
+    cat > "$units/kde-overview-update.path" <<END
+[Unit]
+Description=Check KDE Overview as soon as KDE is updated
+
+[Path]
+PathChanged=$(command -v kwin_wayland)
+
+[Install]
+WantedBy=paths.target
+END
+    systemctl --user daemon-reload
+    # Restarted, because a running timer keeps its old times.
+    { systemctl --user enable kde-overview-update.timer kde-overview-update.path \
+        && systemctl --user restart kde-overview-update.timer kde-overview-update.path; } >/dev/null 2>&1 \
+        || say "Automatic updates could not be turned on (systemctl --user failed)."
+}
+
+install_menu_entry() {
+    mkdir -p "$data/applications"
+    cat > "$desktop_file" <<END
+[Desktop Entry]
+Type=Application
+Name=KDE Overview
+Comment=Settings of the GNOME-style Overview
+Icon=view-app-grid-symbolic
+Exec="$source_dir/kde-overview" settings
+Categories=Settings;
+Actions=update;toggle;uninstall;
+
+[Desktop Action update]
+Name=Update now
+Icon=system-software-update
+Exec="$source_dir/kde-overview" update
+
+[Desktop Action toggle]
+Name=Turn on or off
+Icon=system-shutdown
+Exec="$source_dir/kde-overview" toggle
+
+[Desktop Action uninstall]
+Name=Uninstall
+Icon=edit-delete
+Exec="$source_dir/kde-overview" uninstall
+END
+}
+
+install() {
+    local tool
+    for tool in kwin_wayland kwriteconfig6 kreadconfig6 busctl; do
+        command -v $tool >/dev/null || { say "$tool is missing. KDE Overview needs KDE Plasma 6 on Wayland."; exit 1; }
+    done
+    if ! effects isEffectLoaded s overview >/dev/null; then
+        say "KDE is not running here. Run this in a terminal inside your KDE session."
+        exit 1
+    fi
+    lock
+    mkdir -p "$state"
+    import_pins
+    copy_effect || { say "The files could not be copied to $effect_dir. Is the disk full?"; exit 1; }
+    turn_on
+    if [[ $(effects isEffectLoaded s $id) != "b true" ]]; then
+        turn_off
+        say "KWin could not load the effect, so everything was put back."
+        exit 1
+    fi
+    install_updater
+    install_menu_entry
+    fingerprint > "$state/checked"
+    notify "KDE Overview is ready" "Press Meta to open it."
+}
+
+uninstall() {
+    # First of all, so that no update brings back what is removed here.
+    systemctl --user disable --now kde-overview-update.timer kde-overview-update.path >/dev/null 2>&1
+    systemctl --user stop kde-overview-update.service >/dev/null 2>&1
+    lock
+    turn_off
+    rm -f "${units:?}/kde-overview-update.service" "${units:?}/kde-overview-update.timer" \
+        "${units:?}/kde-overview-update.path" "${desktop_file:?}"
+    systemctl --user daemon-reload 2>/dev/null
+    rm -rf "${effect_dir:?}" "${state:?}"
+    kwriteconfig6 --file kwinrc --group Plugins --key kde-overviewEnabled --delete
+    notify "KDE Overview was removed" "Meta opens the application menu again."
+}
+
+# --- Update -------------------------------------------------------------------------------------
+
+# KWin's version, then one code for everything the overview depends on: its own files, KWin and the libraries it
+# loads (Qt among them), and KDE's QML modules. A change in any of them asks for a new check.
+fingerprint() {
+    local kwin libs
+    kwin=$(readlink -f "$(command -v kwin_wayland)")
+    libs=$(ldd "$kwin" 2>/dev/null | awk '$2 == "=>" && $3 ~ /^\// { print $3 }')
+    echo "$(kwin_wayland --version 2>/dev/null) $({
+        sha256sum < "$source_dir/kde-overview"
+        cd "$source_dir/package" && find . -type f -exec sha256sum {} + | sort
+        # shellcheck disable=SC2086 # a list of files
+        stat -Lc '%n %s %Y' "$kwin" $libs
+        find "$(dirname "$(grep -m1 libQt6Core <<< "$libs")")"/qt6/qml/org/kde/{kirigami,milou,kwin} \
+            -type f -printf '%p %s %T@\n' 2>/dev/null | sort
+    } | sha256sum | cut -c1-16)"
+}
+
+# Starts the installed KWin without a screen, in its own session with its own empty settings,
+# and opens the overview there. 0 = works, 1 = broken, 2 = KWin does not start here even without the overview.
+# Checks the downloaded version, or the one in the given folder.
+check() {
+    local result
+    try_out "${1:-$source_dir/package}"
+    result=$?
+    # KWin stopped, hung or did not start. If it does start without the overview, the overview is to blame.
+    if [ $result -eq 2 ] && try_out "" >/dev/null; then
+        say "check: KWin only works without the overview"
+        result=1
+    fi
+    return $result
+}
+
+# The same with one package, or with none.
+try_out() {
+    local package=$1 dir result
+    dir=$(mktemp -d) || return 2
+    mkdir -p "$dir"/{config,data/kwin/effects,cache,state,run}
+    chmod 700 "$dir/run"
+    if [ -n "$package" ]; then
+        cp -r "$package" "$dir/data/kwin/effects/$id" || { rm -rf "${dir:?}"; return 2; }
+        printf '[Plugins]\nkde-overviewEnabled=true\n' > "$dir/config/kwinrc"
+    fi
+    env -u WAYLAND_DISPLAY -u DISPLAY -u WAYLAND_SOCKET \
+        XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" XDG_CACHE_HOME="$dir/cache" XDG_STATE_HOME="$dir/state" \
+        XDG_RUNTIME_DIR="$dir/run" XDG_CURRENT_DESKTOP=KDE QT_FORCE_STDERR_LOGGING=1 \
+        QT_LOGGING_RULES="qml.warning=true;js.warning=true" \
+        timeout -k 5 "${KDE_OVERVIEW_TEST_SECONDS:-60}" dbus-run-session -- "$source_dir/kde-overview" check-inside ${package:+effect} > "$dir/log" 2>&1 9>&-
+    result=$?
+    # Something the overview uses is gone, even if it still opens.
+    if [ $result -eq 0 ] && grep -aqE "$id.*(TypeError|ReferenceError)" "$dir/log"; then
+        result=1
+    fi
+    if [ $result -ne 0 ]; then
+        grep -aE "$id|^(check|qml|js):" "$dir/log" | tail -20
+        [ $result -eq 1 ] || result=2
+    fi
+    # The test session's desktop portal can still have a folder mounted in there.
+    fusermount3 -uz "$dir/run/doc" 2>/dev/null
+    rm -rf --one-file-system "${dir:?}" 2>/dev/null
+    return $result
+}
+
+check_inside() {
+    local kwin i problem=
+    kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --socket wayland-check &
+    kwin=$!
+    # Also when KWin hangs, nothing may stay behind.
+    trap 'kill -9 $kwin 2>/dev/null' EXIT
+    for i in {1..60}; do
+        effects isEffectLoaded s overview >/dev/null && break
+        kill -0 $kwin 2>/dev/null || { echo "check: KWin stopped"; exit 2; }
+        sleep 0.25
+    done
+    [[ $(effects isEffectLoaded s overview) == b* ]] || { echo "check: KWin did not start"; exit 2; }
+    [[ $(effects isEffectLoaded s overview) == "b true" ]] || { echo "check: KWin runs without OpenGL here"; exit 2; }
+    [ -n "${1:-}" ] || exit 0
+    sleep 1
+    if [[ $(effects isEffectLoaded s $id) != "b true" ]]; then
+        problem="the effect did not load"
+    else
+        press "KDE Overview"
+        is_open || problem="the overview did not open"
+        press "KDE Overview Apps"
+        press "KDE Overview Apps"
+        press "KDE Overview"
+        is_open && problem="${problem:-the overview did not close}"
+    fi
+    kill -0 $kwin 2>/dev/null || problem="KWin crashed"
+    kill $kwin 2>/dev/null
+    for i in {1..20}; do
+        kill -0 $kwin 2>/dev/null || break
+        sleep 0.25
+    done
+    [ -z "$problem" ] || { echo "check: $problem"; exit 1; }
+    exit 0
+}
+
+press() {
+    busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s "$1" >/dev/null
+    sleep 1
+}
+is_open() {
+    [[ $(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects) == *$id* ]]
+}
+
+# Downloads the newest version. 0 = there is something new.
+download() {
+    local quiet=$1 before problem
+    before=$(git -C "$source_dir" rev-parse HEAD 2>/dev/null)
+    # Never asks for a name or password, not in a window either.
+    if LC_ALL=C GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true SSH_ASKPASS=true SSH_ASKPASS_REQUIRE=never \
+        git -C "$source_dir" pull --quiet --ff-only 2>"$state/pull.log" 9>&-; then
+        touch "$state/pulled"
+        [ "$before" != "$(git -C "$source_dir" rev-parse HEAD 2>/dev/null)" ]
+        return
+    fi
+    # One missed day is no news, two weeks without any download is.
+    if [ -z "$quiet" ] || [ -n "$(find "$state/pulled" -mtime +13 2>/dev/null)" ]; then
+        problem=$(grep -m1 -E '^(fatal|error):' "$state/pull.log" | cut -d' ' -f2-)
+        if grep -qiE 'fast-forward|diverg|overwritten|unmerged' "$state/pull.log"; then
+            problem="The files in $source_dir were changed. Delete that folder and install again."
+        fi
+        notify "Could not download updates" "$problem"
+        touch "$state/pulled"
+    elif [ ! -e "$state/pulled" ]; then
+        touch "$state/pulled"
+    fi
+    return 1
+}
+
+# The checkbox in System Settings knows nothing about the shortcuts, so Meta follows it here.
+follow_settings() {
+    [ ! -e "$state/broken" ] || return 0
+    if is_on; then
+        [ -e "$state/shortcuts" ] || turn_on
+    elif [ -e "$state/shortcuts" ]; then
+        return_keys
+        return_corner
+    fi
+}
+
+update() {
+    local quiet=${1:-} now result
+    # Started by a KDE update: let the package manager finish first.
+    for _ in {1..120}; do
+        [ -e /var/lib/pacman/db.lck ] || break
+        sleep 5
+    done
+    lock
+    if [ ! -d "$effect_dir" ]; then
+        say "KDE Overview is not installed. Run: $source_dir/kde-overview install"
+        return 1
+    fi
+    mkdir -p "$state"
+    if [ -d "$source_dir/.git" ] && [ -z "${KDE_OVERVIEW_DOWNLOADED:-}" ] && download "$quiet"; then
+        # From here on it is up to the new version of this script.
+        KDE_OVERVIEW_DOWNLOADED=1 exec "$source_dir/kde-overview" update "$quiet"
+    fi
+    follow_settings
+    now=$(fingerprint)
+    if [ ! -e "$state/broken" ] && [ "$now" = "$(cat "$state/checked" 2>/dev/null)" ]; then
+        [ -n "$quiet" ] || notify "KDE Overview is up to date" "It is checked against ${now% *}."
+        return 0
+    fi
+    check
+    result=$?
+    if [ $result -eq 1 ]; then
+        # Be sure before turning anything off.
+        sleep 10
+        check
+        result=$?
+    fi
+    if [ $result -eq 1 ]; then
+        if is_on; then
+            # Perhaps only the download is bad. Then the version in use stays.
+            if check "$effect_dir" >/dev/null; then
+                [ -n "$quiet" ] || notify "The update was skipped" "It failed its test, so you keep the version you have."
+                return 1
+            fi
+            touch "$state/broken"
+            turn_off
+            notify "KDE Overview is paused" "It does not work with ${now% *} yet. It comes back by itself once a fix arrives."
+        fi
+        return 1
+    fi
+    # When KWin cannot be tested on this computer at all, updates still go in.
+    if ! copy_effect; then
+        notify "KDE Overview could not be updated" "The files could not be copied, so you keep the version you have. Is the disk full?"
+        return 1
+    fi
+    install_updater
+    install_menu_entry
+    echo "$now" > "$state/checked"
+    if [ -e "$state/broken" ]; then
+        # Only a passed test ends the pause.
+        [ $result -eq 0 ] || return 0
+        rm -f "${state:?}/broken"
+        turn_on
+        notify "KDE Overview is back" "It works with ${now% *}."
+    elif [ -z "$quiet" ]; then
+        notify "KDE Overview was updated" "The new version starts the next time you log in."
+    fi
+}
+
+toggle() {
+    lock
+    mkdir -p "$state"
+    rm -f "${state:?}/broken"
+    if is_on; then
+        turn_off
+        notify "KDE Overview is off" "Meta opens the application menu again."
+    else
+        turn_on
+        notify "KDE Overview is on" "Press Meta to open it."
+    fi
+}
+
+case ${1:-} in
+    install) install ;;
+    uninstall) uninstall ;;
+    update) update "${2:-}" ;;
+    toggle) toggle ;;
+    settings) exec systemsettings kcm_kwin_effects ;;
+    check)
+        check
+        result=$?
+        case $result in
+            0) say "Works with $(kwin_wayland --version)." ;;
+            1) say "Does not work with $(kwin_wayland --version)." ;;
+            2) say "Could not check: KWin does not start without a screen here." ;;
+        esac
+        exit $result
+        ;;
+    check-inside) check_inside "${2:-}" ;;
+    *) say "Usage: kde-overview install | update | toggle | settings | check | uninstall" ;;
+esac

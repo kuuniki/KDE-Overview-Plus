@@ -1,0 +1,31 @@
+# Runs every day against the newest KDE, so a KDE release that breaks the overview is noticed at once.
+name: Check against the newest KDE
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the newest KDE
+        run: pacman -Syu --noconfirm --needed kwin plasma-workspace milou kirigami gcc nodejs noto-fonts
+      - name: Check the window layout
+        run: node tests/layout.test.js
+      - name: Open the overview in KWin
+        run: |
+          gcc -shared -fPIC -O1 -o /usr/local/lib/no-gpu.so tests/no-gpu.c -ldl
+          # A program with capabilities ignores LD_PRELOAD.
+          setcap -r /usr/bin/kwin_wayland || true
+          useradd -m tester
+          su tester -c 'LD_PRELOAD=/usr/local/lib/no-gpu.so ./kde-overview check'
