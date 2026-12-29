@@ -90,7 +90,8 @@ KWin uses about 250 MB more memory with the Overview.
 - **Results:** GNOME waits 150 ms after a letter before it searches, and shows "Searching…" meanwhile.
 - **Where GNOME is ahead:** it draws a single frame faster (20 ms against 54 ms, but it needs two or three), and a typed
   letter itself appears after 29 ms instead of 34 ms, though without results.
-- **With a graphics card** KDE Overview opens differently: the saved picture goes first, in a window of its own.
+- **With a graphics card** KDE Overview opens differently: with live windows and an animation of 150 ms, which can be
+  changed or turned off.
 
 The full tables are in [docs/bench](docs/bench).
 

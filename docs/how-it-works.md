@@ -5,18 +5,23 @@ when KDE is updated. The C files in `tests/` are only used for testing and are n
 
 ## Opening
 
-1. Everything is built once, when KWin starts, and kept in memory (`main.qml`).
-2. `Instant.qml` keeps a finished picture of each screen's Overview in a window far outside the screens. It is made
-   again, out of sight, after windows or workspaces have changed. If a window only draws something new, at most every
-   30 seconds.
-3. When Meta is released, that window is moved onto the screen. This needs no drawing, so it is there with the next frame.
-   Without a graphics card this step is left out, because KWin would need almost as long for it as for the next one.
-4. The real Overview opens with nothing but the same picture (`cover` in `ScreenView.qml`). If a window has drawn
-   something new since the picture was made, that window is shown live on top of it.
-5. Everything else joins after a quarter of a second, or with the first key, click or pointer movement. All windows are
-   live when the pointer moves over them or a key selects one.
+Everything is built once, when KWin starts, and kept in memory (`main.qml`). Icons are drawn once and kept as finished
+pictures (`Icons.qml`), because KDE's icon item would read all of them again on every opening.
 
-While there is no picture, right after a window has moved for example, only the dock and the search field go first.
+With a graphics card:
+
+1. When Meta is released, the dock and the search field are moved onto the screen that is in use (`Instant.qml`). They
+   wait in small windows far outside the screens, so this needs no drawing.
+2. The real Overview opens with live windows. The animation starts when every screen has drawn its first frame, and takes
+   a step with every frame of the monitor.
+
+Without a graphics card an animation would only have a few steps. There it opens in one step instead:
+
+1. `Instant.qml` keeps a finished picture of each screen's Overview. It is made again, out of sight, after windows or
+   workspaces have changed. If a window only draws something new, at most every 30 seconds.
+2. The Overview opens with nothing but that picture (`cover` in `ScreenView.qml`). If a window has drawn something new
+   since the picture was made, that window is shown live on top of it.
+3. Everything else joins after a quarter of a second, or with the first key, click or pointer movement.
 
 KWin runs one full-screen effect at a time and says nothing when it refuses to start another. So `main.qml`, `appear()`,
 checks that the Overview really started, puts the picture away if not, and tries again for half a second.
