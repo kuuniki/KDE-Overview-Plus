@@ -86,4 +86,4 @@ loaded and gives it back when it is unloaded, also at logout. What to fill in on
 
 They run in sessions of their own and do not touch the desktop you are using.
 
-What was tried on the way, and what did not help, is in [what was tried](findings.md).
+What was tried on the way, and what did not help, is in the [pre-release log](pre-release-log.md).

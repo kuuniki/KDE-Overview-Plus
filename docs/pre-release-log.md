@@ -1,9 +1,25 @@
-# What was tried
+# Pre-release log
 
-Notes from building the Overview: what made it fast, what did not, and traps to avoid. They are from versions before
-1.2, all measured in December 2026 without a graphics card (Mesa llvmpipe, 4 threads, 2560x1440, 10 windows, KWin 6.8.4).
-Test runs differ by 10 to 40 ms, so compare numbers within a section only. The current numbers are in [bench](bench/README.md),
-the current design in [how it works](how-it-works.md).
+How the Overview got to its first public version: what was built, what made it fast, what did not help, and traps to avoid.
+The current design is in [how it works](how-it-works.md), the current numbers in [bench](bench/README.md).
+
+Unless a section says otherwise, the numbers here are from versions before 1.2, measured in December 2026 without a
+graphics card (Mesa llvmpipe, 4 threads, 2560x1440, 10 windows, KWin 6.8.4). Test runs differ by 10 to 40 ms, so compare
+numbers within a section only.
+
+## What was built, in order
+
+1. **First version.** GNOME's layout, sizes and colours, measured from GNOME Shell 51.2, as a KWin effect in QML. One
+   command installs it, and it tests itself against every KDE update.
+2. **Faster opening.** The dock and the search field came first, then a finished picture of the whole Overview. Dock
+   settings and two layouts for search results were added.
+3. **A compiled version**, built next to it and dropped (below).
+4. **Faster search.** All results appear in one step and in a fixed order. Each kind of result can be switched off.
+5. **Safer updates.** A download that fails its test no longer pauses the Overview, the working one stays. The daily check
+   catches up after sleep, and two weeks without a download are reported.
+6. **Smooth opening with a graphics card.** Live windows are animated, app icons are kept as finished pictures, KDE's panels
+   hide from the first frame, and new versions start without a new login.
+7. **KDE Store package** (1.3.2, below).
 
 ## Why nothing is compiled
 
@@ -72,3 +88,19 @@ How the compiled version got there, in case it is ever wanted again:
 - Screenshots can show states that were never on screen. KWin's frame log is the reliable source.
 - GNOME switches its animations off without a graphics card, and reports a frame when it is drawn, not when it is shown.
 - Run versions by turns, at least three times each, before calling something a gain.
+
+## The KDE Store package
+
+- The Store installs only the effect, not the `kde-overview` script. Version 1.3.0 installed that way left Meta dead: the
+  Overview and the application menu both had the key, and KDE then runs neither.
+- So the Store version takes Meta itself while it is loaded and gives it back when it is unloaded, also at logout
+  (`Keys.qml`). A key picked in System Settings is left alone. The normal install does not use this file.
+- KDE sends an effect no signal when a shortcut changes, so it looks every 3 seconds. A change made less than 3 seconds
+  before unloading can be missed.
+- In a container without a journal, the `live` part of `tests/update.test.sh` needs `QT_FORCE_STDERR_LOGGING=1`.
+
+## Not tested before release
+
+- The Store's own download window.
+- Opening speed with a graphics card, compared with GNOME.
+- A real hard disk. The slow disk above was imitated.
