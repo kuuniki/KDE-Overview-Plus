@@ -66,6 +66,13 @@ nothing can be tested, and the new version is installed.
 
 The download is not signed: whoever can push to the main branch can change what runs on the computers that use it.
 
+## The KDE Store version
+
+The KDE Store installs only the effect, without the `kde-overview` script, its updater and its app menu entry.
+`store/build.sh` makes the file for it. There, `Keys.qml` takes Meta from the application menu while the Overview is
+loaded and gives it back when it is unloaded, also at logout. What to fill in on the Store's page is in
+[store/listing.md](../store/listing.md).
+
 ## Tests
 
 | Command | Tests |

@@ -6,6 +6,8 @@
     <group name="">
         <!-- Where the files of this version are. Not a setting: written when it is installed. -->
         <entry name="Folder" type="String"><default>app</default></entry>
+        <!-- True in the package for the KDE Store (store/build.sh). Not a setting either. -->
+        <entry name="Store" type="Bool"><default>false</default></entry>
         <entry name="Animate" type="Bool"><default>true</default></entry>
         <entry name="AnimationMs" type="Int"><default>150</default></entry>
         <entry name="FollowMouse" type="Bool"><default>true</default></entry>

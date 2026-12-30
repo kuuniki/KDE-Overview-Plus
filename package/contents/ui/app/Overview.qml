@@ -609,6 +609,12 @@ Parts {
         quick: quick
     }
 
+    // The version from the KDE Store takes the Meta key by itself.
+    Loader {
+        active: ov.configuration.Store
+        source: "Keys.qml"
+    }
+
     // KWin gets this long to show the dock before the work of building the full picture begins.
     Timer {
         id: startTimer
