@@ -33,8 +33,7 @@ FocusScope {
     readonly property real aspect: width / height
 
     // A KDE panel at the top stays visible, like GNOME's top bar.
-    property real inset: 0
-    readonly property real topInset: lead > 0 ? inset : 0
+    property real topInset: 0
     property bool panel: false
     property var panels: ({})
     readonly property real space: height - topInset
@@ -51,12 +50,9 @@ FocusScope {
     readonly property real dashMaxHeight: dash.maxHeight
 
     readonly property var hiddenBox: ({x: 0, y: 0, width: width, height: height})
+    // The same on every screen, with room for the dock and the search field. So the workspaces stay where they are when
+    // those two move to another screen.
     readonly property var windowsBox: {
-        const pad = Math.round(0.2 * height / 2);
-        return between({x: 0, y: pad, width: width, height: height - 2 * pad}, mainBox, lead);
-    }
-    // The same on the primary screen
-    readonly property var mainBox: {
         const top = searchHeight + Math.round(spacing * 0.6) + (stripHeight > 0 ? stripHeight + Math.round(spacing * 0.4) : 0);
         return {x: 0, y: topInset + top, width: width, height: space - dashHeight - spacing - top};
     }
@@ -146,10 +142,8 @@ FocusScope {
         width: width,
         height: ov.mix(hiddenBox.height, windowsBox.height, gridBox.height),
     })
-    // The windows are laid out for the size a workspace has on the primary screen. On the others it is only scaled, so
-    // nothing has to be laid out again when the primary screen changes.
-    readonly property real cardWidthForWindows: mainBox.height * aspect
-    readonly property real cardHeightForWindows: mainBox.height
+    readonly property real cardWidthForWindows: windowsBox.height * aspect
+    readonly property real cardHeightForWindows: windowsBox.height
 
     function prepare() {
         selectedWindow = null;
@@ -207,7 +201,7 @@ FocusScope {
                 found = Math.max(found, w.y - screen.geometry.y + w.height);
             }
         }
-        inset = found;
+        topInset = found;
     }
 
     function grabWallpaper(done) {
@@ -258,9 +252,6 @@ FocusScope {
 
     // Index of the workspace at this point of the screen, or -1
     function workspaceAt(x, y) {
-        if (!primary) {
-            return ov.desktops.list.length > 0 ? currentIndex : -1;
-        }
         if (stripShown) {
             const index = strip.indexAt(x - strip.x, y - strip.y);
             if (index >= 0) {
@@ -274,7 +265,8 @@ FocusScope {
                 return i;
             }
         }
-        return -1;
+        // Anywhere on a screen without the dock and the search field will do.
+        return !primary && ov.desktops.list.length > 0 ? currentIndex : -1;
     }
 
     function goToDesktop(index) {
@@ -577,7 +569,7 @@ FocusScope {
             model: root.ov.desktops.rows
             WorkspaceCard {
                 required property int index
-                readonly property var single: root.singleCard(root.box, root.lead > 0 ? index - root.scroll : 0)
+                readonly property var single: root.singleCard(root.box, index - root.scroll)
                 readonly property var small: root.fit > 0 ? root.gridCard(root.gridBox, index) : single
 
                 ov: root.ov
@@ -588,10 +580,8 @@ FocusScope {
                 y: Layout.lerp(single.y, small.y, root.fit)
                 width: Layout.lerp(single.width, small.width, root.fit)
                 height: Layout.lerp(single.height, small.height, root.fit)
-                scale: Layout.lerp(1, 0.94, Math.min(1, Math.abs(root.scroll - index)) * root.lead)
-                // The other screens only show the current workspace.
-                opacity: current ? 1 : root.lead
-                visible: opacity > 0 && x < root.width && x + width > 0
+                scale: Layout.lerp(1, 0.94, Math.min(1, Math.abs(root.scroll - index)))
+                visible: x < root.width && x + width > 0
                 onClicked: root.clickDesktop(index)
             }
         }
@@ -658,7 +648,6 @@ FocusScope {
             y: window.y - root.screen.geometry.y
             width: window.width
             height: window.height
-            opacity: stays ? root.lead : 1
             visible: !window.hidden && (stays || root.ov.to === 0 && root.panels[String(window.internalId)] === true)
         }
     }
