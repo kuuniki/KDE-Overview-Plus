@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Installs, updates, checks and removes KDE Overview. Run without arguments for help. Needs no root.
+# Installs, updates, checks and removes KDE Overview+. Run without arguments for help. Needs no root.
 set -uo pipefail
 
 id=kdeoverview
@@ -22,14 +22,14 @@ meta_a=268435521
 say() { printf '%s\n' "$*"; }
 notify() {
     say "$1: $2"
-    command -v notify-send >/dev/null && notify-send -a "KDE Overview" -i view-app-grid-symbolic "$1" "$2" 2>/dev/null
+    command -v notify-send >/dev/null && notify-send -a "KDE Overview+" -i view-app-grid-symbolic "$1" "$2" 2>/dev/null
     return 0
 }
 
 # One change at a time: an update, the app menu and a terminal can all be busy with the same files.
 lock() {
     exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kde-overview.lock" || return 0
-    flock -w 300 9 || say "Another KDE Overview command is still busy. Going on anyway."
+    flock -w 300 9 || say "Another KDE Overview+ command is still busy. Going on anyway."
 }
 
 # --- KWin and shortcuts -------------------------------------------------------------------------
@@ -306,7 +306,7 @@ install_updater() {
     mkdir -p "$units"
     cat > "$units/kde-overview-update.service" <<END
 [Unit]
-Description=Update KDE Overview and check it against the installed KDE
+Description=Update KDE Overview+ and check it against the installed KDE
 
 [Service]
 Type=oneshot
@@ -314,7 +314,7 @@ ExecStart="$source_dir/kde-overview" update --quiet
 END
     cat > "$units/kde-overview-update.timer" <<END
 [Unit]
-Description=Update KDE Overview daily
+Description=Update KDE Overview+ daily
 
 [Timer]
 OnStartupSec=3min
@@ -326,7 +326,7 @@ WantedBy=timers.target
 END
     cat > "$units/kde-overview-update.path" <<END
 [Unit]
-Description=Check KDE Overview as soon as KDE is updated
+Description=Check KDE Overview+ as soon as KDE is updated
 
 [Path]
 PathChanged=$(command -v kwin_wayland)
@@ -369,7 +369,7 @@ install_menu_entry() {
     cat > "$link_file" <<END
 [Desktop Entry]
 Type=Application
-Name=KDE Overview
+Name=KDE Overview+
 Icon=view-app-grid-symbolic
 Exec="$source_dir/kde-overview" link %u
 MimeType=x-scheme-handler/kdeoverview;
@@ -379,7 +379,7 @@ END
     cat > "$desktop_file" <<END
 [Desktop Entry]
 Type=Application
-Name=KDE Overview
+Name=KDE Overview+
 Comment=Settings of the GNOME-style Overview
 Icon=view-app-grid-symbolic
 Exec="$source_dir/kde-overview" settings
@@ -406,7 +406,7 @@ END
 install() {
     local tool
     for tool in kwin_wayland kwriteconfig6 kreadconfig6 busctl; do
-        command -v $tool >/dev/null || { say "$tool is missing. KDE Overview needs KDE Plasma 6 on Wayland."; exit 1; }
+        command -v $tool >/dev/null || { say "$tool is missing. KDE Overview+ needs KDE Plasma 6 on Wayland."; exit 1; }
     done
     if ! effects isEffectLoaded s overview >/dev/null; then
         say "KDE is not running here. Run this in a terminal inside your KDE session."
@@ -432,7 +432,7 @@ install() {
     install_updater
     install_menu_entry
     fingerprint > "$state/checked"
-    notify "KDE Overview is ready" "Press Meta to open it."
+    notify "KDE Overview+ is ready" "Press Meta to open it."
 }
 
 uninstall() {
@@ -450,7 +450,7 @@ uninstall() {
     systemctl --user daemon-reload 2>/dev/null
     rm -rf "${effect_dir:?}" "${state:?}"
     kwriteconfig6 --file kwinrc --group Plugins --key ${id}Enabled --delete
-    notify "KDE Overview was removed" "Meta opens the application menu again."
+    notify "KDE Overview+ was removed" "Meta opens the application menu again."
 }
 
 # --- Update -------------------------------------------------------------------------------------
@@ -559,9 +559,23 @@ is_open() {
     [[ $(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects) == *$id* ]]
 }
 
+# The first versions came from another address. Their folder moves to the new one as soon as that answers.
+move_address() {
+    local new=https://github.com/kuuniki/KDE-Overview-Plus
+    case $(git -C "$source_dir" config --get remote.origin.url) in
+        https://github.com/kuuniki/KDE-Overview | https://github.com/kuuniki/KDE-Overview.git | https://github.com/kuuniki/KDE-Overview/) ;;
+        *) return ;;
+    esac
+    if LC_ALL=C GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true SSH_ASKPASS=true SSH_ASKPASS_REQUIRE=never \
+        git ls-remote --exit-code "$new" refs/heads/main >/dev/null 2>&1 9>&-; then
+        git -C "$source_dir" remote set-url origin "$new"
+    fi
+}
+
 # Downloads the newest version. 0 = there is something new.
 download() {
     local quiet=$1 before problem
+    move_address
     before=$(git -C "$source_dir" rev-parse HEAD 2>/dev/null)
     # Never asks for a name or password, not in a window either.
     if LC_ALL=C GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true SSH_ASKPASS=true SSH_ASKPASS_REQUIRE=never \
@@ -604,7 +618,7 @@ update() {
     done
     lock
     if [ ! -d "$effect_dir" ] && [ ! -d "$old_dir" ]; then
-        say "KDE Overview is not installed. Run: $source_dir/kde-overview install"
+        say "KDE Overview+ is not installed. Run: $source_dir/kde-overview install"
         return 1
     fi
     mkdir -p "$state"
@@ -615,7 +629,7 @@ update() {
     [ -d "$old_dir" ] || follow_settings
     now=$(fingerprint)
     if [ ! -e "$state/broken" ] && [ "$now" = "$(cat "$state/checked" 2>/dev/null)" ]; then
-        [ -n "$quiet" ] || notify "KDE Overview is up to date" "It is checked against ${now% *}."
+        [ -n "$quiet" ] || notify "KDE Overview+ is up to date" "It is checked against ${now% *}."
         return 0
     fi
     check
@@ -639,7 +653,7 @@ update() {
             fi
             touch "$state/broken"
             turn_off
-            notify "KDE Overview is paused" "It does not work with ${now% *} yet. It comes back by itself once a fix arrives."
+            notify "KDE Overview+ is paused" "It does not work with ${now% *} yet. It comes back by itself once a fix arrives."
         fi
         return 1
     fi
@@ -658,7 +672,7 @@ update() {
             drop_old
         fi
     else
-        notify "KDE Overview could not be updated" "The files could not be copied, so you keep the version you have. Is the disk full?"
+        notify "KDE Overview+ could not be updated" "The files could not be copied, so you keep the version you have. Is the disk full?"
         return 1
     fi
     if [ $switched -eq 1 ]; then
@@ -673,12 +687,12 @@ update() {
         [ $result -eq 0 ] || return 0
         rm -f "${state:?}/broken"
         turn_on
-        notify "KDE Overview is back" "It works with ${now% *}."
+        notify "KDE Overview+ is back" "It works with ${now% *}."
     elif [ -z "$quiet" ]; then
         if [ $switched -eq 2 ]; then
-            notify "KDE Overview was updated" "The new version starts the next time you log in."
+            notify "KDE Overview+ was updated" "The new version starts the next time you log in."
         else
-            notify "KDE Overview was updated" "The new version is running."
+            notify "KDE Overview+ was updated" "The new version is running."
         fi
     fi
 }
@@ -689,10 +703,10 @@ toggle() {
     rm -f "${state:?}/broken"
     if is_on; then
         turn_off
-        notify "KDE Overview is off" "Meta opens the application menu again."
+        notify "KDE Overview+ is off" "Meta opens the application menu again."
     else
         turn_on
-        notify "KDE Overview is on" "Press Meta to open it."
+        notify "KDE Overview+ is on" "Press Meta to open it."
     fi
 }
 
@@ -706,7 +720,7 @@ case ${1:-} in
         # An older kcmshell6 does not know --caption and stops at once, so it is tried without.
         module=kwin/effects/configs/kcm_kwin4_genericscripted
         if command -v kcmshell6 >/dev/null; then
-            kcmshell6 --caption "KDE Overview" --icon view-app-grid-symbolic $module --args "$id KWin/Effect" \
+            kcmshell6 --caption "KDE Overview+" --icon view-app-grid-symbolic $module --args "$id KWin/Effect" \
                 || kcmshell6 --icon view-app-grid-symbolic $module --args "$id KWin/Effect" \
                 || systemsettings kcm_kwin_effects
         else

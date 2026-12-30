@@ -267,7 +267,7 @@
      <layout class="QVBoxLayout">
       <item>
        <widget class="QLabel">
-        <property name="text"><string>&lt;p&gt;&lt;a href=&quot;kdeoverview:update&quot;&gt;Update now&lt;/a&gt;&lt;/p&gt;&lt;p&gt;It also updates itself every day, a few minutes after login, and when KDE is updated.&lt;/p&gt;&lt;p&gt;To turn it off or uninstall it, right-click &lt;b&gt;KDE Overview&lt;/b&gt; in the app menu.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/kuuniki/KDE-Overview&quot;&gt;Help and source code&lt;/a&gt;&lt;/p&gt;</string></property>
+        <property name="text"><string>&lt;p&gt;&lt;a href=&quot;kdeoverview:update&quot;&gt;Update now&lt;/a&gt;&lt;/p&gt;&lt;p&gt;It also updates itself every day, a few minutes after login, and when KDE is updated.&lt;/p&gt;&lt;p&gt;To turn it off or uninstall it, right-click &lt;b&gt;KDE Overview+&lt;/b&gt; in the app menu.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/kuuniki/KDE-Overview&quot;&gt;Help and source code&lt;/a&gt;&lt;/p&gt;</string></property>
         <property name="textFormat"><enum>Qt::RichText</enum></property>
         <property name="wordWrap"><bool>true</bool></property>
         <property name="openExternalLinks"><bool>true</bool></property>

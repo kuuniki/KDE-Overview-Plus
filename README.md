@@ -2,7 +2,7 @@
 
 <img src="docs/icon.svg" width="96" alt="">
 
-# KDE Overview
+# KDE Overview+
 
 **GNOME's Overview, on your KDE desktop.**
 
@@ -34,7 +34,7 @@ You need KDE Plasma 6 on Wayland, which is what most KDE systems use today, and 
 1. Open a terminal and paste this line. It does not ask for your password.
 
    ```sh
-   rm -rf ~/.local/share/kde-overview; git clone https://github.com/kuuniki/KDE-Overview ~/.local/share/kde-overview && ~/.local/share/kde-overview/kde-overview install
+   rm -rf ~/.local/share/kde-overview; git clone https://github.com/kuuniki/KDE-Overview-Plus ~/.local/share/kde-overview && ~/.local/share/kde-overview/kde-overview install
    ```
 
 2. Press **Meta**.
@@ -58,7 +58,7 @@ There are a few more: [all shortcuts](docs/shortcuts.md).
 
 ## Make it yours
 
-Open the app menu and click **KDE Overview**. The settings are in four tabs:
+Open the app menu and click **KDE Overview+**. The settings are in four tabs:
 
 - **Opening:** how fast it opens, or no animation at all. Whether the top left corner opens it, and on which monitor search
   and the dock appear.
@@ -68,7 +68,7 @@ Open the app menu and click **KDE Overview**. The settings are in four tabs:
 
 <p><img src="docs/settings.png" width="598" alt="The settings window, showing the options for the dock"></p>
 
-To turn the Overview off for a while or uninstall it, right-click **KDE Overview** in the app menu.
+To turn the Overview off for a while or uninstall it, right-click **KDE Overview+** in the app menu.
 
 ## Questions
 
@@ -100,13 +100,13 @@ Touchpad swipes, app folders, and rearranging the apps.
 
 | Problem | Try this |
 | --- | --- |
-| Meta does nothing, or opens the KDE menu | Right-click **KDE Overview** in the app menu and choose *Turn on or off*, twice |
+| Meta does nothing, or opens the KDE menu | Right-click **KDE Overview+** in the app menu and choose *Turn on or off*, twice |
 | Meta is dead after you turned the Overview off in System Settings | Choose *Update now* in the same menu |
 | Something else | Paste the install line again. It repairs everything and keeps your settings |
 
 ## Uninstall
 
-Right-click **KDE Overview** in the app menu and choose *Uninstall*. Meta opens the KDE menu again.
+Right-click **KDE Overview+** in the app menu and choose *Uninstall*. Meta opens the KDE menu again.
 
 Your settings stay in case you come back. To remove them too, delete `~/.config/kde-overviewrc` and the folder
 `~/.local/share/kde-overview`.

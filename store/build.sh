@@ -34,7 +34,7 @@ config=$new/contents/config/main.xml
 swap "$config" '"Store" type="Bool"><default>false' '"Store" type="Bool"><default>true'
 swap "$config" '"HotCorner" type="Bool"><default>true' '"HotCorner" type="Bool"><default>false'
 settings=$new/contents/ui/config.ui
-swap "$settings" '&lt;p&gt;&lt;a href=&quot;kdeoverview:update&quot;&gt;Update now&lt;/a&gt;&lt;/p&gt;&lt;p&gt;It also updates itself every day, a few minutes after login, and when KDE is updated.&lt;/p&gt;&lt;p&gt;To turn it off or uninstall it, right-click &lt;b&gt;KDE Overview&lt;/b&gt; in the app menu.&lt;/p&gt;' \
+swap "$settings" '&lt;p&gt;&lt;a href=&quot;kdeoverview:update&quot;&gt;Update now&lt;/a&gt;&lt;/p&gt;&lt;p&gt;It also updates itself every day, a few minutes after login, and when KDE is updated.&lt;/p&gt;&lt;p&gt;To turn it off or uninstall it, right-click &lt;b&gt;KDE Overview+&lt;/b&gt; in the app menu.&lt;/p&gt;' \
     '&lt;p&gt;Updates come from the KDE Store: open &lt;b&gt;Get New&lt;/b&gt; in System Settings, Desktop Effects. They start the next time you log in.&lt;/p&gt;&lt;p&gt;To turn it off, remove its check mark in Desktop Effects.&lt;/p&gt;'
 swap "$settings" '<string>The top left corner of the screen</string></property>' \
     '<string>The top left corner of the screen</string></property>
