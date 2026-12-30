@@ -32,6 +32,61 @@ lock() {
     flock -w 300 9 || say "Another KDE Overview+ command is still busy. Going on anyway."
 }
 
+# --- From inside a box --------------------------------------------------------------------------
+
+# A terminal can open inside a distrobox or another container, while KDE is on the computer around it.
+in_container() { [ -e /run/.containerenv ] || [ -e /.dockerenv ] || [ -n "${container:-}" ]; }
+
+# Runs the command outside the distrobox instead, and ends with its exit code.
+# Returns when it should go on here: outside a container, or in one with a KDE of its own.
+step_outside() {
+    # The run that stepped out sets this, so that it happens once.
+    [ -z "${KDE_OVERVIEW_HERE:-}" ] && in_container || return 0
+    local script=$source_dir/kde-overview answer why name screen=()
+    if [ -n "${CONTAINER_ID:-}" ] && command -v distrobox-host-exec >/dev/null; then
+        # The folder the terminal is in may not exist outside the box.
+        cd / || return 0
+        # Asks outside: is KDE there, is the home folder the same, and is this very copy seen?
+        # shellcheck disable=SC2016 # read outside the box
+        answer=$(distrobox-host-exec sh -c '
+            command -v kwin_wayland >/dev/null || { echo no-kde; exit; }
+            [ "$HOME" -ef "$1" ] || { echo other-home; exit; }
+            [ "$(sha256sum 2>/dev/null < "$2")" = "$3" ] || { echo not-seen; exit; }
+            echo ready' sh "$HOME" "$script" "$(sha256sum < "$script")" </dev/null)
+        case ${answer##*$'\n'} in
+            ready)
+                # So that windows open on the screen this terminal is on.
+                for name in WAYLAND_DISPLAY DISPLAY XAUTHORITY; do
+                    [ -z "${!name:-}" ] || screen+=("$name=${!name}")
+                done
+                say "You are in a distrobox, so this runs outside it."
+                # Without the lock: an older version that just updated itself to this one still holds it.
+                exec distrobox-host-exec env KDE_OVERVIEW_HERE=1 "${screen[@]}" "$script" "$@" 9>&-
+                ;;
+            no-kde) return 0 ;;
+            other-home) why="This distrobox has a home folder of its own." ;;
+            not-seen) why="The computer around this distrobox cannot see $source_dir." ;;
+            *)
+                [ -z "$answer" ] || say "$answer"
+                why="This distrobox could not reach the computer around it."
+                ;;
+        esac
+    elif command -v kwin_wayland >/dev/null; then
+        # Such as the daily test on GitHub
+        return 0
+    else
+        why="You are in a container, and KDE is not in it."
+    fi
+    say "$why"
+    say "Open a terminal outside it (typing exit may get you there) and paste this line:"
+    if [ "$1" = install ]; then
+        say "  rm -rf ~/.local/share/kde-overview; git clone https://github.com/kuuniki/KDE-Overview-Plus ~/.local/share/kde-overview && ~/.local/share/kde-overview/kde-overview install"
+    else
+        say "  ~/.local/share/kde-overview/kde-overview $1"
+    fi
+    exit 1
+}
+
 # --- KWin and shortcuts -------------------------------------------------------------------------
 
 effects() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@" 2>/dev/null; }
@@ -709,6 +764,10 @@ toggle() {
         notify "KDE Overview+ is on" "Press Meta to open it."
     fi
 }
+
+case ${1:-} in
+    install | uninstall | update | toggle | settings | check) step_outside "$@" ;;
+esac
 
 case ${1:-} in
     install) install ;;

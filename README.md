@@ -102,6 +102,7 @@ Touchpad swipes, app folders, and rearranging the apps.
 | --- | --- |
 | Meta does nothing, or opens the KDE menu | Right-click **KDE Overview+** in the app menu and choose *Turn on or off*, twice |
 | Meta is dead after you turned the Overview off in System Settings | Choose *Update now* in the same menu |
+| A terminal says you are in a container | Paste the line in a terminal outside it. Inside a distrobox it usually goes there by itself |
 | Something else | Paste the install line again. It repairs everything and keeps your settings |
 
 ## Uninstall
