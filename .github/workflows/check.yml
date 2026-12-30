@@ -22,6 +22,8 @@ jobs:
         run: pacman -Syu --noconfirm --needed kwin plasma-workspace milou kirigami gcc nodejs noto-fonts
       - name: Check the window layout
         run: node tests/layout.test.js
+      - name: Check what happens inside a box
+        run: tests/box.test.sh
       - name: Open the overview in KWin
         run: |
           gcc -shared -fPIC -O1 -o /usr/local/lib/no-gpu.so tests/no-gpu.c -ldl

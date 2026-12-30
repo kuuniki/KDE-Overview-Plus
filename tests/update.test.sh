@@ -13,7 +13,7 @@ if [ -z "${KDE_OVERVIEW_TEST:-}" ]; then
     mkdir -m 700 "$home/run"
     mkdir "$home/bin"
     env -u WAYLAND_DISPLAY -u DISPLAY -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME \
-        KDE_OVERVIEW_TEST=1 KDE_OVERVIEW_TEST_SECONDS=20 HOME="$home" XDG_RUNTIME_DIR="$home/run" \
+        KDE_OVERVIEW_TEST=1 KDE_OVERVIEW_TEST_SECONDS=20 KDE_OVERVIEW_HERE=1 HOME="$home" XDG_RUNTIME_DIR="$home/run" \
         XDG_CURRENT_DESKTOP=KDE PATH="$home/bin:$PATH" dbus-run-session -- bash "$0" "$@"
     result=$?
     chmod -R u+rwX "$home"
